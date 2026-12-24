@@ -22,6 +22,15 @@ La ventana se arrastra desde cualquier punto y cambia de tamaño por la esquina.
     .venv/bin/python -m traductor --terminal  # sin ventana (--original, --voz)
     .venv/bin/python -m traductor --consumo   # gasto aproximado
 
+## Paquete .deb
+
+    ./empaquetar.sh                                        # crea dist/traductor_VERSION_amd64.deb
+    sudo apt install ./dist/traductor_VERSION_amd64.deb
+
+Incluye su propio Python. Necesita PipeWire 1.4 y WirePlumber 0.5 o posteriores: probado en
+Debian 13 y Ubuntu 26.04. Ubuntu 24.04 trae versiones más antiguas y no sirve. El responsable del
+paquete se toma de la configuración de Git o de la variable `MANTENEDOR`.
+
 ## Cómo funciona
 
 `pw-record` captura la salida de audio, Soniox la transcribe y traduce, y Piper lee

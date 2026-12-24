@@ -73,8 +73,10 @@ riesgo.</p>
 <p>Software libre, con licencia GPL-3.0 o posterior.</p>
 
 <h3>Hecho con</h3>
-<p>Piper (GPL-3.0), Qt para Python (LGPL-3.0), ONNX Runtime (MIT), NumPy y websockets (BSD), y
-PipeWire. Cada voz de Piper tiene su propia licencia.</p>
+<p>Python (PSF), Piper (GPL-3.0), Qt para Python (LGPL-3.0), ONNX Runtime (MIT), NumPy y websockets (BSD), y
+PipeWire.</p>
+<p>Voces de Piper: davefx (CC0), sharvard (CC BY 3.0, Universidad de Edimburgo), ald (Unlicense),
+claude (Apache 2.0) y daniela (CC BY-SA 4.0, OpenSLR 61). Se descargan al elegirlas.</p>
 """
 
 EN_TERMINAL = ("Antes de usar Traductor hay que aceptar los términos de uso.\n"
