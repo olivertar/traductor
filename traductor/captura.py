@@ -8,6 +8,19 @@ FRECUENCIA = 16_000
 MS_BLOQUE = 100
 BYTES_BLOQUE = FRECUENCIA * 2 * MS_BLOQUE // 1000
 
+# Si el programa muere de golpe, el sistema cierra también sus procesos de audio.
+CON_NOSOTROS = ("setpriv", "--pdeathsig", "TERM", "--")
+
+
+async def cerrar_proceso(proceso: asyncio.subprocess.Process) -> None:
+    if proceso.returncode is None:
+        proceso.terminate()
+        try:
+            await asyncio.wait_for(proceso.wait(), 2)
+        except TimeoutError:
+            proceso.kill()
+            await proceso.wait()
+
 
 async def capturar(salida: str | None = None) -> AsyncIterator[bytes]:
     """Entrega bloques PCM s16le mono de 100 ms de la salida de audio.
@@ -15,10 +28,10 @@ async def capturar(salida: str | None = None) -> AsyncIterator[bytes]:
     Sin `salida`, sigue la salida predeterminada del sistema.
     """
     orden = [
-        "pw-record", "--raw", "--format", "s16",
+        *CON_NOSOTROS, "pw-record", "--raw", "--format", "s16",
         "--rate", str(FRECUENCIA), "--channels", "1",
         "--latency", "50ms",
-        # Sin esta propiedad PipeWire grabaría el micrófono.
+        # Sin stream.capture.sink PipeWire grabaría el micrófono.
         "--properties", "{ stream.capture.sink=true node.name=traductor-captura }",
     ]
     if salida:
@@ -36,9 +49,7 @@ async def capturar(salida: str | None = None) -> AsyncIterator[bytes]:
                 error = (await proceso.stderr.read()).decode(errors="replace").strip()
                 raise RuntimeError(f"La captura de audio se detuvo. {error}") from None
     finally:
-        if proceso.returncode is None:
-            proceso.terminate()
-            await proceso.wait()
+        await cerrar_proceso(proceso)
 
 
 def hay_sonido(bloque: bytes, umbral: int = 60) -> bool:
