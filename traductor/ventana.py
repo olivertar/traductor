@@ -12,7 +12,7 @@ from PySide6.QtCore import QLockFile, QObject, QPointF, QRect, QStandardPaths, Q
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QLabel, QMessageBox, QSizeGrip, QSizePolicy, QSlider, QSpinBox, QToolButton,
+    QHBoxLayout, QLabel, QMessageBox, QSizeGrip, QSlider, QSpinBox, QToolButton,
     QVBoxLayout, QWidget,
 )
 
@@ -114,7 +114,9 @@ class Ajustes(QDialog):
         self.ventana, c = ventana, ventana.config
         self.setWindowTitle("Ajustes del traductor")
         self.setMinimumWidth(620)
-        self.setStyleSheet("Ajustes QWidget { font-size: 13pt; }")
+        letra = QFont(self.font())
+        letra.setPointSize(13)
+        self.setFont(letra)
         formulario = QFormLayout()
         formulario.setVerticalSpacing(14)
         formulario.setHorizontalSpacing(20)
@@ -145,8 +147,8 @@ class Ajustes(QDialog):
         etiqueta = QLabel("\n".join(
             f"{nombre}: {gasto[clave] / 60:.0f} min · {coste(gasto[clave]):.2f} $"
             for nombre, clave in (("Hoy", "hoy"), ("Este mes", "mes"), ("Total", "total"))))
-        # Sin alto fijo, la nota de abajo le quita sitio y se corta.
-        etiqueta.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        etiqueta.setFont(letra)
+        etiqueta.setMinimumHeight(etiqueta.sizeHint().height())
         formulario.addRow("Consumo aproximado", etiqueta)
 
         nota = QLabel("El original solo se baja con la voz activada. La primera vez que "
