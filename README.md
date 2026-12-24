@@ -1,35 +1,50 @@
 # Traductor
 
-> **Experimental.** Se usa bajo tu propio riesgo y con tu propia cuenta de Soniox. Este proyecto no
-> tiene ninguna relación con Soniox. Los términos completos se aceptan en el primer arranque
-> (`python -m traductor --terminos`).
+**Subtítulos en español, y voz opcional, de todo lo que suena en tu PC con Linux.**
 
-Subtítulos en español, y voz opcional, de todo lo que suena en el PC: navegador,
-llamadas, reproductores. Para Linux con PipeWire. Nunca captura el micrófono.
+![Ventana de Traductor con un subtítulo en español y el original en inglés debajo](docs/captura.png)
 
-## Uso
+*Ventana de la aplicación con un texto de ejemplo.*
 
-1. `./instalar.sh`
-2. Abre **Traductor (desarrollo)** desde el menú de aplicaciones.
-3. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
+Vídeos, cursos, directos, llamadas: si suena en el ordenador, Traductor lo escucha y te lo muestra en
+español en una ventana flotante. Si quieres, también te lo lee en voz alta.
+
+Hay muchísimo contenido en inglés, y a muchas personas nos cuesta entenderlo cuando alguien habla.
+Este programa nació para poder seguirlo sin depender de que cada página ofrezca subtítulos o doblaje.
+
+- Funciona con cualquier aplicación: navegador, reproductor, videollamadas.
+- Nunca captura el micrófono, solo lo que sale por los altavoces o auriculares.
+- Voces en español de España, México y Argentina, generadas en tu propio ordenador.
+- Muestra también el texto original, si lo activas.
+- Enseña el gasto aproximado y se desconecta solo cuando hay silencio.
+
+> [!WARNING]
+> **Programa experimental: úsalo bajo tu propio riesgo.** Se ofrece tal cual, sin garantía de ningún
+> tipo. Las traducciones son automáticas y pueden tener errores: no te bases solo en ellas para
+> decisiones médicas, legales, económicas o de seguridad.
+>
+> - **Cuesta dinero.** Necesitas tu propia cuenta de [Soniox](https://soniox.com), un servicio externo
+>   de pago, y todo el consumo hecho con tu clave lo pagas tú. Pon un límite de gasto en su consola.
+> - **Envía audio a internet.** Mientras traduce, todo lo que suena en tu PC va a Soniox, incluidas las
+>   voces de otras personas. En una llamada, avisa y pide permiso cuando haga falta.
+> - **Es independiente.** Este proyecto no tiene ninguna relación con Soniox.
+>
+> Los términos completos se muestran y se aceptan en el primer arranque.
+
+## Instalación
+
+Necesitas un PC de 64 bits (amd64) con PipeWire 1.4 y WirePlumber 0.5 o posteriores. El paquete se ha
+probado en **Ubuntu 26.04** y **Debian 13**. Ubuntu 24.04 trae versiones más antiguas y no sirve.
+
+1. Descarga el `.deb` de la [última versión](https://github.com/olivertar/traductor/releases/latest).
+2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.0_amd64.deb`
+3. Abre **Traductor** desde el menú de aplicaciones.
+4. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
 
 Con una clave de organización (opcional) también muestra el crédito y avisa en la ventana
 cuando quedan 30 minutos o menos. Sin ella solo puede avisar al agotarse.
 
 La ventana se arrastra desde cualquier punto y cambia de tamaño por la esquina.
-
-    .venv/bin/python -m traductor             # ventana
-    .venv/bin/python -m traductor --terminal  # sin ventana (--original, --voz)
-    .venv/bin/python -m traductor --consumo   # gasto aproximado
-
-## Paquete .deb
-
-    ./empaquetar.sh                                        # crea dist/traductor_VERSION_amd64.deb
-    sudo apt install ./dist/traductor_VERSION_amd64.deb
-
-Incluye su propio Python. Necesita PipeWire 1.4 y WirePlumber 0.5 o posteriores: probado en
-Debian 13 y Ubuntu 26.04. Ubuntu 24.04 trae versiones más antiguas y no sirve. El responsable del
-paquete se toma de la configuración de Git o de la variable `MANTENEDOR`.
 
 ## Cómo funciona
 
@@ -55,11 +70,37 @@ de la voz están en Ajustes.
   también vale `SONIOX_API_KEY=...` en `.env`.
 - Consumo: `~/.local/share/traductor/consumo.csv`
 
+## Desarrollo
+
+    git clone https://github.com/olivertar/traductor.git
+    cd traductor
+    ./instalar.sh                             # añade "Traductor (desarrollo)" al menú
+    .venv/bin/python -m traductor             # ventana
+    .venv/bin/python -m traductor --terminal  # sin ventana (--original, --voz)
+    .venv/bin/python -m traductor --consumo   # gasto aproximado
+    .venv/bin/python -m traductor --terminos  # términos de uso
+    ./empaquetar.sh                           # crea dist/traductor_VERSION_amd64.deb
+
+El paquete incluye su propio Python. Su responsable se toma de la configuración de Git o de la
+variable `MANTENEDOR`.
+
 ## Pruebas
 
     .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
+
+## Quién lo ha hecho
+
+Soy **Oliverio Gombert**, desarrollador full-stack especializado en Magento, en Barcelona. Trabajo en
+[Orange Cat eCommerce](https://orangecat.es).
+
+**¿Tienes una tienda online o un proyecto a medida en mente?** Hablemos:
+[orangecat.es](https://orangecat.es). En [mi GitHub](https://github.com/olivertar) hay más proyectos
+abiertos, entre ellos módulos para Magento 2 de B2B, catálogo e inteligencia artificial.
+
+Si Traductor te resulta útil, una ⭐ ayuda a que otras personas lo encuentren. Para fallos e ideas,
+abre una [incidencia](https://github.com/olivertar/traductor/issues).
 
 ## Licencia
 
