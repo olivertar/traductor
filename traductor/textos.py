@@ -69,6 +69,9 @@ pulsa Parar cuando no lo uses.</p>
 <p>Este proyecto no tiene ninguna relación con Soniox. Se usa con tu propia cuenta y bajo tu propio
 riesgo.</p>
 
+<h3>Licencia</h3>
+<p>Software libre, con licencia GPL-3.0 o posterior.</p>
+
 <h3>Hecho con</h3>
 <p>Piper (GPL-3.0), Qt para Python (LGPL-3.0), ONNX Runtime (MIT), NumPy y websockets (BSD), y
 PipeWire. Cada voz de Piper tiene su propia licencia.</p>

@@ -51,3 +51,7 @@ de la voz están en Ajustes.
     .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
+
+## Licencia
+
+GPL-3.0 o posterior. Texto completo en [LICENSE](LICENSE).
