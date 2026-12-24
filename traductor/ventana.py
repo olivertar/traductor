@@ -8,18 +8,23 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import QLockFile, QObject, QPointF, QRect, QStandardPaths, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QTextLayout, QTextOption
+from PySide6.QtCore import QLockFile, QObject, QPointF, QRect, QStandardPaths, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QLabel, QMessageBox, QSizeGrip, QSlider, QSpinBox, QToolButton,
-    QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSizeGrip, QSlider,
+    QSpinBox, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
-from .config import RAIZ, VOCES, Config, FaltaClave, consumo, coste, leer_clave
+from . import cuenta
+from .config import (
+    PRECIO_HORA, RAIZ, VOCES, Config, FaltaClave, consumo, coste, guardar_clave,
+    leer_clave, leer_clave_organizacion, minutos_restantes,
+)
 from .motor import Motor
-from .soniox import Subtitulo
+from .soniox import ErrorSoniox, Subtitulo
 
+MINUTOS_AVISO = 30  # Saldo a partir del que se avisa.
 SEGUNDOS_VISIBLE = 8  # Tras este silencio se borra el último subtítulo.
 COLORES = {
     "parado": "#9aa0a6", "esperando": "#8ab4f8", "traduciendo": "#81c995",
@@ -32,7 +37,8 @@ class Puente(QObject):
 
     subtitulo = Signal(object)
     estado = Signal(str, str)
-    fin = Signal(str)
+    fin = Signal(object)
+    saldo = Signal(object)
 
 
 class Texto(QWidget):
@@ -109,17 +115,15 @@ class Texto(QWidget):
 
 
 class Ajustes(QDialog):
-    def __init__(self, ventana: "Ventana"):
+    def __init__(self, ventana: "Ventana", en_soniox: bool = False):
         super().__init__(ventana)
         self.ventana, c = ventana, ventana.config
         self.setWindowTitle("Ajustes del traductor")
-        self.setMinimumWidth(620)
+        self.setMinimumSize(760, 680)
         letra = QFont(self.font())
         letra.setPointSize(13)
         self.setFont(letra)
-        formulario = QFormLayout()
-        formulario.setVerticalSpacing(14)
-        formulario.setHorizontalSpacing(20)
+        formulario = self._formulario()
 
         original = QCheckBox("Mostrar también el inglés")
         original.setChecked(c.con_original)
@@ -143,26 +147,34 @@ class Ajustes(QDialog):
         formulario.addRow("Volumen del original", self._barra("volumen_original", 0, 100, True))
         formulario.addRow("Pausar tras silencio (s)", self._numero("pausa", 5, 600))
 
-        gasto = consumo()
-        etiqueta = QLabel("\n".join(
-            f"{nombre}: {gasto[clave] / 60:.0f} min · {coste(gasto[clave]):.2f} $"
-            for nombre, clave in (("Hoy", "hoy"), ("Este mes", "mes"), ("Total", "total"))))
-        etiqueta.setFont(letra)
-        etiqueta.setMinimumHeight(etiqueta.sizeHint().height())
-        formulario.addRow("Consumo aproximado", etiqueta)
-
         nota = QLabel("El original solo se baja con la voz activada. La primera vez que "
                       "eliges una voz nueva se descarga (60-110 MB).")
         nota.setWordWrap(True)
         botones = QDialogButtonBox(QDialogButtonBox.Close)
         botones.button(QDialogButtonBox.Close).setText("Cerrar")
         botones.rejected.connect(self.accept)
-        caja = QVBoxLayout(self)
-        caja.setContentsMargins(24, 20, 24, 20)
+        general = QWidget()
+        caja = QVBoxLayout(general)
+        caja.setContentsMargins(20, 18, 20, 14)
         caja.setSpacing(16)
         caja.addLayout(formulario)
         caja.addWidget(nota)
+        caja.addStretch()
+        pestanas = QTabWidget()
+        pestanas.addTab(general, "Subtítulos y voz")
+        pestanas.addTab(PestanaSoniox(ventana, self._formulario()), "Soniox")
+        pestanas.setCurrentIndex(1 if en_soniox else 0)
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(16, 16, 16, 16)
+        caja.addWidget(pestanas)
         caja.addWidget(botones)
+
+    @staticmethod
+    def _formulario() -> QFormLayout:
+        formulario = QFormLayout()
+        formulario.setVerticalSpacing(14)
+        formulario.setHorizontalSpacing(20)
+        return formulario
 
     def _poner(self, nombre: str, valor, audio: bool = False) -> None:
         setattr(self.ventana.config, nombre, valor)
@@ -195,13 +207,175 @@ class Ajustes(QDialog):
         return fila
 
 
+class PestanaSoniox(QWidget):
+    """Claves, gasto y saldo. Las consultas van en otro hilo para no bloquear."""
+
+    respuesta = Signal(str, object)
+
+    def __init__(self, ventana: "Ventana", formulario: QFormLayout):
+        super().__init__()
+        self.ventana = ventana
+        self.respuesta.connect(self._mostrar)
+
+        self.clave = self._campo("Pega aquí la clave de API")
+        self.estado_clave = self._texto()
+        formulario.addRow("Clave de Soniox", self._con_botones(
+            self.clave, ("Guardar", self._guardar_clave)))
+        formulario.addRow("", self.estado_clave)
+        formulario.addRow("", self._enlace("Crear una clave en Soniox", cuenta.URL_CLAVES))
+
+        self.saldo = self._texto()
+        formulario.addRow("Crédito disponible", self.saldo)
+        formulario.addRow("", self._con_botones(
+            QWidget(), ("Recargar crédito", lambda: abrir(cuenta.URL_RECARGA)),
+            ("Actualizar", self.actualizar)))
+        self.gasto = self._texto()
+        formulario.addRow("Gasto real", self.gasto)
+
+        self.organizacion = self._campo("Opcional: empieza por snx_org_")
+        self.estado_organizacion = self._texto()
+        formulario.addRow("Clave de organización", self._con_botones(
+            self.organizacion, ("Guardar", self._guardar_organizacion)))
+        formulario.addRow("", self.estado_organizacion)
+
+        nota = self._texto(
+            "Soniox solo enseña el crédito con una clave de organización. Se crea en su consola, "
+            "en Settings → Organization API keys. Da acceso a datos de toda la cuenta: si te deja "
+            "elegir permisos, marca solo los de lectura.\n\n"
+            "Las claves se guardan en este ordenador, en un archivo que solo puede leer tu usuario.")
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(20, 18, 20, 14)
+        caja.setSpacing(16)
+        caja.addLayout(formulario)
+        caja.addWidget(nota)
+        caja.addStretch()
+        self.actualizar()
+
+    # --- Piezas ----------------------------------------------------------
+    @staticmethod
+    def _campo(ayuda: str) -> QLineEdit:
+        campo = QLineEdit(placeholderText=ayuda)
+        campo.setEchoMode(QLineEdit.Password)
+        return campo
+
+    @staticmethod
+    def _texto(texto: str = "") -> QLabel:
+        etiqueta = QLabel(texto)
+        etiqueta.setWordWrap(True)
+        etiqueta.setTextFormat(Qt.PlainText)
+        return etiqueta
+
+    @staticmethod
+    def _enlace(texto: str, url: str) -> QLabel:
+        etiqueta = QLabel(f'<a href="{url}">{texto}</a>')
+        etiqueta.linkActivated.connect(abrir)
+        return etiqueta
+
+    @staticmethod
+    def _con_botones(principal: QWidget, *botones) -> QWidget:
+        fila = QWidget()
+        caja = QHBoxLayout(fila)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.addWidget(principal, 1)
+        for texto, accion in botones:
+            boton = QPushButton(texto)
+            boton.setAutoDefault(False)
+            boton.clicked.connect(lambda _=False, a=accion: a())
+            caja.addWidget(boton)
+        return fila
+
+    # --- Consultas -------------------------------------------------------
+    def _consultar(self, asunto: str, funcion, *datos) -> None:
+        def trabajar() -> None:
+            try:
+                resultado = funcion(*datos)
+            except cuenta.ErrorCuenta as error:
+                resultado = error
+            except (KeyError, TypeError, ValueError):
+                resultado = cuenta.ErrorCuenta("Soniox respondió algo inesperado.")
+            try:
+                self.respuesta.emit(asunto, resultado)
+            except RuntimeError:
+                pass  # La ventana de ajustes ya se cerró.
+
+        threading.Thread(target=trabajar, daemon=True).start()
+
+    def actualizar(self) -> None:
+        try:
+            clave = leer_clave()
+            self.estado_clave.setText("Hay una clave guardada.")
+            self.gasto.setText("Consultando…")
+            self._consultar("gasto", cuenta.consultar_gasto, clave)
+        except FaltaClave:
+            self.estado_clave.setText("Sin clave: el traductor no puede funcionar.")
+            self.gasto.setText("—")
+        if organizacion := leer_clave_organizacion():
+            self.estado_organizacion.setText("Hay una clave guardada.")
+            self.saldo.setText("Consultando…")
+            self._consultar("saldo", cuenta.consultar_saldo, organizacion)
+        else:
+            self.estado_organizacion.setText("")
+            self.saldo.setText("Necesita la clave de organización (abajo)")
+
+    def _guardar_clave(self) -> None:
+        self._nueva = self.clave.text().strip()
+        if self._nueva:
+            self.estado_clave.setText("Comprobando…")
+            self._consultar("clave", cuenta.comprobar_clave, self._nueva)
+
+    def _guardar_organizacion(self) -> None:
+        self._nueva_org = self.organizacion.text().strip()
+        if not self._nueva_org:  # Vacío: se quita la guardada.
+            guardar_clave("organizacion", "")
+            return self.actualizar()
+        self.estado_organizacion.setText("Comprobando…")
+        self._consultar("organizacion", cuenta.consultar_saldo, self._nueva_org)
+
+    def _mostrar(self, asunto: str, dato) -> None:
+        fallo = isinstance(dato, cuenta.ErrorCuenta)
+        if asunto == "clave":
+            if fallo:
+                return self.estado_clave.setText(f"No se ha guardado. {dato}")
+            guardar_clave("proyecto", self._nueva)
+            self.clave.clear()
+            self.actualizar()
+            self.estado_clave.setText("Clave correcta y guardada.")
+            self.ventana.reiniciar()
+        elif asunto == "organizacion":
+            if fallo:
+                return self.estado_organizacion.setText(f"No se ha guardado. {dato}")
+            guardar_clave("organizacion", self._nueva_org)
+            self.ventana.vigilar_saldo()
+            self.organizacion.clear()
+            self.estado_organizacion.setText("Clave correcta y guardada.")
+            self._mostrar("saldo", dato)
+        elif asunto == "gasto":
+            if fallo:
+                horas = consumo()
+                self.gasto.setText(f"{dato} Estimación: hoy {coste(horas['hoy']):.2f} $, "
+                                   f"este mes {coste(horas['mes']):.2f} $")
+            else:
+                self.gasto.setText(f"Hoy {dato.hoy:.2f} $ · Este mes {dato.mes:.2f} $")
+        elif fallo:
+            self.saldo.setText(str(dato))
+        else:
+            texto = f"{dato.disponible:.2f} $ (unas {dato.disponible / PRECIO_HORA:.0f} h)"
+            if dato.agotado:
+                texto = f"Agotado ({dato.disponible:.2f} $)"
+            self.saldo.setText(texto + (" · recarga automática" if dato.recarga_automatica else ""))
+
+
+def abrir(url: str) -> None:
+    QDesktopServices.openUrl(QUrl(url))
+
+
 class Ventana(QWidget):
     def __init__(self, config: Config, salida: str | None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.config, self.salida = config, salida
         self.motor: Motor | None = None
         self.hilo: threading.Thread | None = None
-        self.cerrando = False
+        self.cerrando = self.reinicio = False
         self.ultimo = time.monotonic()
         self.setWindowTitle("Traductor")
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -227,9 +401,17 @@ class Ventana(QWidget):
         caja = QVBoxLayout(self)
         caja.setContentsMargins(14, 6, 14, 10)
         caja.addLayout(barra)
+        self.aviso_saldo = QLabel()
+        self.aviso_saldo.setObjectName("avisoSaldo")
+        self.aviso_saldo.setAlignment(Qt.AlignCenter)
+        self.aviso_saldo.linkActivated.connect(abrir)
+        self.aviso_saldo.hide()
+        caja.addWidget(self.aviso_saldo)
         caja.addWidget(self.texto, 1)
         self.setStyleSheet(
             "Ventana > QLabel { color: #bdc1c6; font-size: 11px; }"
+            "Ventana > QLabel#avisoSaldo { color: #202124; background: #fdd663;"
+            " border-radius: 5px; padding: 4px 8px; font-size: 13px; font-weight: 600; }"
             "Ventana QToolButton { color: #e8eaed; background: rgba(255,255,255,28);"
             " border: none; border-radius: 5px; padding: 3px 9px; font-size: 12px; }"
             "Ventana QToolButton:hover { background: rgba(255,255,255,60); }"
@@ -239,6 +421,10 @@ class Ventana(QWidget):
         self.puente.subtitulo.connect(self._subtitulo)
         self.puente.estado.connect(self._estado)
         self.puente.fin.connect(self._fin)
+        self.puente.saldo.connect(self._saldo)
+        self.vigia = QTimer(self, interval=60_000)
+        self.vigia.timeout.connect(self.vigilar_saldo)
+        self.vigia.start()
         self.guardado = QTimer(self, singleShot=True, interval=500)
         self.guardado.timeout.connect(self._guardar)
         self.reloj = QTimer(self, interval=500)
@@ -277,18 +463,18 @@ class Ventana(QWidget):
             self.config, self.puente.subtitulo.emit, self.puente.estado.emit, self.salida)
 
         def trabajar() -> None:
-            error = ""
+            error = None
             try:
                 asyncio.run(motor.ejecutar())
-            except FaltaClave as fallo:
-                error = str(fallo)
             except Exception as fallo:
-                error = f"{fallo}"
+                error = fallo
             self.puente.fin.emit(error)
 
         self.hilo = threading.Thread(target=trabajar, daemon=True)
         self.hilo.start()
         self._mostrar_estado("esperando", "Iniciando")
+        self.avisar_saldo("")
+        self.vigilar_saldo()
 
     def parar(self) -> None:
         if self.motor:
@@ -296,15 +482,58 @@ class Ventana(QWidget):
             self.detalle.setText("Parando")
             self.motor.detener()
 
-    def _fin(self, error: str) -> None:
+    def reiniciar(self) -> None:
+        """Empieza a usar una clave nueva, también si ya estaba traduciendo."""
+        self.reinicio = self.activo
+        self.parar() if self.activo else self.iniciar()
+
+    def _fin(self, error: Exception | None) -> None:
         if self.hilo:
             self.hilo.join()
         self.hilo = self.motor = None
         self.boton.setEnabled(True)
         if self.cerrando:
             return QApplication.quit()
+        if self.reinicio:
+            self.reinicio = False
+            return self.iniciar()
         self._mostrar_estado("error" if error else "parado", "Error" if error else "Parado")
-        self.texto.avisar(error)
+        if isinstance(error, ErrorSoniox) and error.codigo == 402:
+            self.texto.vaciar()
+            self.avisar_saldo("Sin saldo en Soniox, o límite de gasto alcanzado.")
+        else:
+            self.texto.avisar(str(error or ""))
+
+    # --- Saldo -----------------------------------------------------------
+    def vigilar_saldo(self) -> None:
+        """Solo es posible con la clave de organización."""
+        clave = leer_clave_organizacion()
+        if not (self.activo and clave):
+            return
+
+        def trabajar() -> None:
+            try:
+                self.puente.saldo.emit(cuenta.consultar_saldo(clave))
+            except (cuenta.ErrorCuenta, KeyError, TypeError, ValueError, RuntimeError):
+                pass  # Un fallo pasajero no debe molestar: se repite en un minuto.
+
+        threading.Thread(target=trabajar, daemon=True).start()
+
+    def _saldo(self, saldo: "cuenta.Saldo") -> None:
+        if not self.motor or saldo.recarga_automatica:
+            return
+        minutos = minutos_restantes(saldo.disponible, self.motor.segundos_en_curso())
+        if saldo.agotado or minutos < 1:
+            self.avisar_saldo("Tu saldo de Soniox está a punto de agotarse.")
+        elif minutos <= MINUTOS_AVISO:
+            self.avisar_saldo(f"Te quedan unos {minutos:.0f} min antes de agotar tu saldo.")
+        else:
+            self.avisar_saldo("")
+
+    def avisar_saldo(self, mensaje: str) -> None:
+        self.aviso_saldo.setText(
+            f'{mensaje} <a href="{cuenta.URL_RECARGA}" style="color:#174ea6">Recargar</a>')
+        self.aviso_saldo.setVisible(bool(mensaje))
 
     def _subtitulo(self, sub: Subtitulo) -> None:
         self.ultimo = time.monotonic()
@@ -334,8 +563,8 @@ class Ventana(QWidget):
         self.config.con_voz = self.boton_voz.isChecked()
         self.config_cambiada(True)
 
-    def ajustes(self) -> None:
-        dialogo = Ajustes(self)
+    def ajustes(self, en_soniox: bool = False) -> None:
+        dialogo = Ajustes(self, en_soniox)
         dialogo.setAttribute(Qt.WA_DeleteOnClose)
         dialogo.open()
 
@@ -412,4 +641,5 @@ def ejecutar(config: Config, salida: str | None) -> int:
         ventana.iniciar()
     except FaltaClave as error:
         ventana.texto.avisar(str(error))
+        QTimer.singleShot(0, lambda: ventana.ajustes(en_soniox=True))
     return app.exec()

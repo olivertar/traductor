@@ -96,6 +96,16 @@ class PruebasMotor(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([f.firme for f in frases], ["Sigo aquí."])
         self.assertEqual(len(conexiones), 2)
 
+    async def test_sin_saldo_a_mitad_se_detiene(self):
+        async def atender(ws):
+            await ws.recv()
+            await ws.send(tokens("Hola", "."))
+            await ws.send('{"error_code": 402, "error_type": "organization_balance_exhausted", '
+                          '"error_message": "x"}')
+        with self.assertRaises(soniox.ErrorSoniox) as fallo:
+            await self.correr(atender)
+        self.assertEqual(fallo.exception.codigo, 402)
+
     async def test_clave_incorrecta_se_detiene(self):
         intentos = []
 

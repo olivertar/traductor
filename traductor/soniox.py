@@ -23,7 +23,11 @@ def frase_completa(texto: str) -> bool:
 
 class ErrorSoniox(Exception):
     def __init__(self, codigo, mensaje: str):
-        super().__init__(f"Soniox devolvió un error {codigo}: {mensaje}")
+        super().__init__({
+            401: "Soniox no reconoce la clave. Revísala en Ajustes, pestaña Soniox.",
+            402: "Sin crédito en Soniox, o límite de gasto alcanzado. "
+                 "Recarga desde Ajustes, pestaña Soniox.",
+        }.get(codigo, f"Soniox devolvió un error {codigo}: {mensaje}"))
         self.codigo = codigo
 
 
@@ -50,6 +54,7 @@ class Sesion:
     retrasos: list[float] = field(default_factory=list)
     segundos: float = 0.0
     conectada: bool = False
+    abierta_desde: float | None = None
 
     async def ejecutar(self, cola: asyncio.Queue) -> None:
         """Envía los bloques de `cola` hasta recibir None y procesa las respuestas."""
@@ -59,6 +64,7 @@ class Sesion:
                 URL, additional_headers={"Authorization": f"Bearer {self.clave}"}
             ) as ws:
                 inicio, self.conectada = time.monotonic(), True
+                self.abierta_desde = inicio
                 await ws.send(json.dumps({
                     "model": MODELO,
                     "audio_format": "pcm_s16le",
@@ -75,6 +81,7 @@ class Sesion:
                     envio.cancel()
         finally:
             self.segundos = time.monotonic() - inicio
+            self.abierta_desde = None
 
     async def _enviar(self, ws, cola: asyncio.Queue) -> None:
         self._origen = None

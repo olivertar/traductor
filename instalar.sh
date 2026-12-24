@@ -37,5 +37,4 @@ StartupWMClass=traductor
 Terminal=false
 FIN
 
-[ -e .env ] || echo "Falta la clave: crea .env con SONIOX_API_KEY=..."
 echo "Listo. Abre \"Traductor\" desde el menú de aplicaciones."

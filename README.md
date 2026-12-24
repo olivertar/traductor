@@ -6,8 +6,11 @@ llamadas, reproductores. Para Linux con PipeWire. Nunca captura el micrófono.
 ## Uso
 
 1. `./instalar.sh`
-2. Guarda la clave de [Soniox](https://console.soniox.com) en `.env`: `SONIOX_API_KEY=...`
-3. Abre **Traductor** desde el menú de aplicaciones.
+2. Abre **Traductor** desde el menú de aplicaciones.
+3. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
+
+Con una clave de organización (opcional) también muestra el crédito y avisa en la ventana
+cuando quedan 30 minutos o menos. Sin ella solo puede avisar al agotarse.
 
 La ventana se arrastra desde cualquier punto y cambia de tamaño por la esquina.
 
@@ -25,7 +28,7 @@ de la voz están en Ajustes.
 
 ## Coste y privacidad
 
-- Soniox cobra todo el tiempo de conexión (unos 0,18 $/h), también el silencio. El
+- Soniox cobra todo el tiempo de conexión (unos 0,24 $/h), también el silencio. El
   programa se desconecta tras 30 s sin sonido, pero la música cuenta como sonido.
 - El audio se envía a Soniox mientras el punto de estado está verde. En una llamada,
   avisa a los demás.
@@ -35,6 +38,8 @@ de la voz están en Ajustes.
 ## Archivos
 
 - Preferencias: `~/.config/traductor/config.json`
+- Claves: `~/.config/traductor/claves.json` (solo legible por tu usuario). Para desarrollo
+  también vale `SONIOX_API_KEY=...` en `.env`.
 - Consumo: `~/.local/share/traductor/consumo.csv`
 
 ## Pruebas

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from .captura import MS_BLOQUE, capturar, hay_sonido
 from .config import Config, anotar_consumo, leer_clave
 from .enrutado import ENTRADA, SalidaVirtual, nodos
-from .soniox import Sesion, Subtitulo
+from .soniox import ErrorSoniox, Sesion, Subtitulo
 from .voz import Lector
 
 BLOQUES_PREVIOS = 5  # Medio segundo, para no perder la primera palabra.
@@ -51,6 +51,11 @@ class Motor:
         self._cambio: asyncio.Event | None = None
         self._virtual = SalidaVirtual()
         self._leido = 0  # Letras de la frase actual que ya se mandaron leer.
+
+    def segundos_en_curso(self) -> float:
+        """Duración de la conexión abierta ahora mismo, si la hay."""
+        desde = self.sesiones[-1].abierta_desde if self.sesiones else None
+        return time.monotonic() - desde if desde else 0.0
 
     # Estos dos métodos se pueden llamar desde otro hilo.
     def detener(self) -> None:
@@ -163,8 +168,10 @@ class Motor:
                     self._tarea = self._cola = None
                     if error:
                         error = _error_real(error)
-                        if _codigo(error) in ERRORES_PERMANENTES:
-                            raise error
+                        if (codigo := _codigo(error)) in ERRORES_PERMANENTES:
+                            if isinstance(error, ErrorSoniox):
+                                raise error
+                            raise ErrorSoniox(codigo, str(error))
                         fallos += 1
                         espera = min(2 ** (fallos - 1), 30)
                         reintento = time.monotonic() + espera

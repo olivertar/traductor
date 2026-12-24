@@ -8,10 +8,14 @@ from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-CARPETA_VOCES = RAIZ / "voces"
-RUTA_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "traductor/config.json"
-RUTA_CONSUMO = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "traductor/consumo.csv"
-PRECIO_HORA = 0.18  # Dólares, estimación publicada por Soniox.
+_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "traductor"
+_DATOS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "traductor"
+RUTA_CONFIG = _CONFIG / "config.json"
+RUTA_CLAVES = _CONFIG / "claves.json"
+RUTA_CONSUMO = _DATOS / "consumo.csv"
+# Instalado como paquete, la carpeta del programa es de solo lectura.
+CARPETA_VOCES = RAIZ / "voces" if (RAIZ / "voces").is_dir() else _DATOS / "voces"
+PRECIO_HORA = 0.24  # Dólares, medido con uso real. Soniox cobra por audio y por texto.
 
 # Nombre visible -> (modelo de Piper, número de hablante)
 VOCES = {
@@ -62,18 +66,52 @@ class Config:
         temporal.replace(RUTA_CONFIG)
 
 
+def _leer_claves() -> dict[str, str]:
+    try:
+        datos = json.loads(RUTA_CLAVES.read_text())
+        return {k: v for k, v in datos.items() if isinstance(v, str)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def guardar_clave(nombre: str, valor: str) -> None:
+    """`nombre` es "proyecto" o "organizacion". Un valor vacío la borra."""
+    claves = _leer_claves()
+    claves.pop(nombre, None)
+    if valor:
+        claves[nombre] = valor
+    RUTA_CLAVES.parent.mkdir(parents=True, exist_ok=True)
+    temporal = RUTA_CLAVES.with_suffix(".tmp")
+    temporal.unlink(missing_ok=True)
+    # Se crea ya privado: solo este usuario puede leerlo.
+    with open(os.open(temporal, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as archivo:
+        json.dump(claves, archivo)
+    temporal.replace(RUTA_CLAVES)
+
+
 def leer_clave() -> str:
-    archivo = RAIZ / ".env"
+    if clave := _leer_claves().get("proyecto"):
+        return clave
+    archivo = RAIZ / ".env"  # Alternativa para desarrollo.
     if archivo.exists():
         for linea in archivo.read_text().splitlines():
             nombre, _, valor = linea.partition("=")
             if nombre.strip() == "SONIOX_API_KEY" and valor.strip():
                 return valor.strip().strip("\"'")
-    raise FaltaClave(f"Falta SONIOX_API_KEY en {archivo}")
+    raise FaltaClave("Falta la clave de Soniox. Añádela en Ajustes, pestaña Soniox.")
+
+
+def leer_clave_organizacion() -> str:
+    return _leer_claves().get("organizacion", "")
 
 
 def coste(segundos: float) -> float:
     return segundos / 3600 * PRECIO_HORA
+
+
+def minutos_restantes(disponible: float, segundos_en_curso: float) -> float:
+    """Soniox puede no descontar la conexión abierta hasta que termina: se resta aquí."""
+    return max(0.0, disponible - coste(segundos_en_curso)) / PRECIO_HORA * 60
 
 
 def anotar_consumo(segundos: float) -> None:

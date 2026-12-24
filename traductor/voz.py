@@ -19,7 +19,7 @@ def _cargar(nombre: str):
     modelo, _ = VOCES[nombre]
     ruta = CARPETA_VOCES / f"{modelo}.onnx"
     if not ruta.exists() or not ruta.with_suffix(".onnx.json").exists():
-        CARPETA_VOCES.mkdir(exist_ok=True)
+        CARPETA_VOCES.mkdir(parents=True, exist_ok=True)
         download_voice(modelo, CARPETA_VOCES)
     return PiperVoice.load(ruta)
 
