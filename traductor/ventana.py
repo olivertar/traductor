@@ -12,8 +12,8 @@ from PySide6.QtCore import QLockFile, QObject, QPointF, QRect, QStandardPaths, Q
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSizeGrip, QSlider,
-    QSpinBox, QTabWidget, QToolButton, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSizeGrip, QSlider,
+    QSpinBox, QTabWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import cuenta
@@ -23,6 +23,7 @@ from .config import (
 )
 from .motor import Motor
 from .soniox import ErrorSoniox, Subtitulo
+from .textos import ACERCA, TERMINOS
 
 MINUTOS_AVISO = 30  # Saldo a partir del que se avisa.
 SEGUNDOS_VISIBLE = 8  # Tras este silencio se borra el último subtítulo.
@@ -163,11 +164,22 @@ class Ajustes(QDialog):
         pestanas = QTabWidget()
         pestanas.addTab(general, "Subtítulos y voz")
         pestanas.addTab(PestanaSoniox(ventana, self._formulario()), "Soniox")
+        pestanas.addTab(self._acerca(), "Acerca de")
         pestanas.setCurrentIndex(1 if en_soniox else 0)
         caja = QVBoxLayout(self)
         caja.setContentsMargins(16, 16, 16, 16)
         caja.addWidget(pestanas)
         caja.addWidget(botones)
+
+    def _acerca(self) -> QWidget:
+        pagina = QWidget()
+        ver = QPushButton("Ver los términos de uso")
+        ver.setAutoDefault(False)
+        ver.clicked.connect(lambda: Terminos(self, pedir=False).exec())
+        caja = QVBoxLayout(pagina)
+        caja.addWidget(visor(ACERCA), 1)
+        caja.addWidget(ver, 0, Qt.AlignLeft)
+        return pagina
 
     @staticmethod
     def _formulario() -> QFormLayout:
@@ -205,6 +217,46 @@ class Ajustes(QDialog):
         caja.addWidget(barra, 1)
         caja.addWidget(cifra)
         return fila
+
+
+def visor(html: str) -> QTextBrowser:
+    texto = QTextBrowser()
+    texto.setHtml(html)
+    texto.setFrameShape(QFrame.NoFrame)
+    texto.document().setDocumentMargin(16)
+    return texto
+
+
+class Terminos(QDialog):
+    """Con `pedir`, exige aceptarlos; si no, solo los muestra."""
+
+    def __init__(self, padre: QWidget | None = None, pedir: bool = True):
+        super().__init__(padre)
+        self.setWindowTitle("Traductor: términos de uso")
+        self.resize(760, 680)
+        letra = QFont(self.font())
+        letra.setPointSize(12)
+        self.setFont(letra)
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(16, 16, 16, 16)
+        caja.setSpacing(12)
+        caja.addWidget(visor(TERMINOS), 1)
+        fila = QHBoxLayout()
+        if pedir:
+            casilla = QCheckBox("He leído y acepto los términos de uso")
+            salir, aceptar = QPushButton("Salir"), QPushButton("Aceptar y continuar")
+            aceptar.setEnabled(False)
+            casilla.toggled.connect(aceptar.setEnabled)
+            salir.clicked.connect(self.reject)
+            aceptar.clicked.connect(self.accept)
+            elementos = (casilla, None, salir, aceptar)
+        else:
+            cerrar = QPushButton("Cerrar")
+            cerrar.clicked.connect(self.accept)
+            elementos = (None, cerrar)
+        for elemento in elementos:
+            fila.addWidget(elemento) if elemento else fila.addStretch()
+        caja.addLayout(fila)
 
 
 class PestanaSoniox(QWidget):
@@ -632,6 +684,11 @@ def ejecutar(config: Config, salida: str | None) -> int:
     if not cerrojo.tryLock(100):
         QMessageBox.information(None, "Traductor", "El traductor ya está abierto.")
         return 1
+    # Sin aceptar no se crea ni la ventana: no se captura ni se envía nada.
+    if not config.terminos_al_dia:
+        if Terminos().exec() != QDialog.Accepted:
+            return 0
+        config.aceptar_terminos()
     ventana = Ventana(config, salida)
     for senal in (signal.SIGINT, signal.SIGTERM):
         signal.signal(senal, lambda *_: ventana.close())

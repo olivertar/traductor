@@ -1,5 +1,9 @@
 # Traductor
 
+> **Experimental.** Se usa bajo tu propio riesgo y con tu propia cuenta de Soniox. Este proyecto no
+> tiene ninguna relación con Soniox. Los términos completos se aceptan en el primer arranque
+> (`python -m traductor --terminos`).
+
 Subtítulos en español, y voz opcional, de todo lo que suena en el PC: navegador,
 llamadas, reproductores. Para Linux con PipeWire. Nunca captura el micrófono.
 
@@ -44,6 +48,6 @@ de la voz están en Ajustes.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor        # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito

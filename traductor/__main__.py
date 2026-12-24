@@ -1,9 +1,12 @@
 """Subtítulos y voz en español de lo que suena en el PC."""
 
 import argparse
+import html
+import re
 import sys
 
 from .config import Config, consumo, coste
+from .textos import EN_TERMINAL, TERMINOS
 
 
 def mostrar_consumo() -> None:
@@ -20,12 +23,22 @@ def main() -> None:
     parser.add_argument("--pausa", type=int, metavar="SEG",
                         help="segundos de silencio antes de desconectar")
     parser.add_argument("--salida", help="captura una salida de audio concreta (pruebas)")
+    parser.add_argument("--terminos", action="store_true", help="muestra los términos de uso y sale")
+    parser.add_argument("--aceptar-terminos", action="store_true",
+                        help="acepta los términos de uso y sale")
     opciones = parser.parse_args()
 
     if opciones.consumo:
         return mostrar_consumo()
+    if opciones.terminos:
+        return print(html.unescape(re.sub(r"<[^>]+>", "", TERMINOS)).strip())
     config = Config.cargar()
+    if opciones.aceptar_terminos:
+        config.aceptar_terminos()
+        return print("Términos aceptados.")
     if opciones.terminal:
+        if not config.terminos_al_dia:
+            sys.exit(EN_TERMINAL)
         config.con_original = opciones.original
         config.con_voz = opciones.voz
         if opciones.pausa:

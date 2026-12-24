@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
 
+from .textos import VERSION_TERMINOS
+
 RAIZ = Path(__file__).resolve().parent.parent
 _CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "traductor"
 _DATOS = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "traductor"
@@ -46,6 +48,8 @@ class Config:
     opacidad: int = 75
     pausa: int = 30
     geometria: list[int] | None = None
+    terminos: int = 0  # Versión de los términos aceptada.
+    terminos_fecha: str = ""
 
     @classmethod
     def cargar(cls) -> "Config":
@@ -58,6 +62,15 @@ class Config:
         if config.voz not in VOCES:
             config.voz = cls.voz
         return config
+
+    @property
+    def terminos_al_dia(self) -> bool:
+        return self.terminos == VERSION_TERMINOS
+
+    def aceptar_terminos(self) -> None:
+        self.terminos = VERSION_TERMINOS
+        self.terminos_fecha = datetime.now().isoformat(timespec="seconds")
+        self.guardar()
 
     def guardar(self) -> None:
         RUTA_CONFIG.parent.mkdir(parents=True, exist_ok=True)
