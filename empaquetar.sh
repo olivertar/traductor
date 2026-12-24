@@ -30,7 +30,9 @@ rm -rf "$sitio"/pip "$sitio"/pip-* "$lib"/python/{include,share} "$lib"/python/l
     "$lib"/python/lib/python3.*/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3}
 (cd "$sitio/PySide6" && rm -rf Qt/qml Qt/translations Qt/libexec examples ./*.pyi \
     assistant designer linguist lrelease lupdate qmlformat qmllint qmlls balsam* svgtoqml \
-    Qt/lib/libQt6{Quick,Qml,Designer,Labs}* QtQuick* QtQml* QtDesigner* Qt/plugins/{qmltooling,qmllint,designer})
+    Qt/lib/libQt6{Quick,Qml,Designer,Labs,WaylandCompositor,Help,Sql,Test,UiTools,Concurrent,PrintSupport}* \
+    QtQuick* QtQml* QtDesigner* QtLabs* QtHelp* QtSql* QtTest* QtUiTools* QtConcurrent* QtPrintSupport* QtOpenGL* \
+    libpyside6qml* Qt/plugins/{qmltooling,qmllint,designer,sqldrivers,printsupport,wayland-graphics-integration-server})
 find "$lib/python/bin" -type f ! -name 'python3.*' -delete
 find "$lib/python/bin" -xtype l -delete
 cp -r traductor recursos "$lib/"

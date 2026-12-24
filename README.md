@@ -10,7 +10,7 @@ llamadas, reproductores. Para Linux con PipeWire. Nunca captura el micrófono.
 ## Uso
 
 1. `./instalar.sh`
-2. Abre **Traductor** desde el menú de aplicaciones.
+2. Abre **Traductor (desarrollo)** desde el menú de aplicaciones.
 3. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
 
 Con una clave de organización (opcional) también muestra el crédito y avisa en la ventana

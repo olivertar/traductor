@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara el entorno y añade "Traductor" al menú de aplicaciones. Se puede repetir.
+# Prepara el entorno y añade "Traductor (desarrollo)" al menú de aplicaciones. Se puede repetir.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -24,10 +24,12 @@ fi
 
 menu="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$menu"
-cat > "$menu/traductor.desktop" <<FIN
+# Nombre distinto al del paquete .deb: si coincidieran, el lanzador local taparía al del paquete.
+if grep -qF "Path=$PWD" "$menu/traductor.desktop" 2>/dev/null; then rm "$menu/traductor.desktop"; fi
+cat > "$menu/traductor-desarrollo.desktop" <<FIN
 [Desktop Entry]
 Type=Application
-Name=Traductor
+Name=Traductor (desarrollo)
 Comment=Subtítulos y voz en español de lo que suena en el PC
 Exec="$PWD/.venv/bin/python" -m traductor
 Path=$PWD
@@ -37,4 +39,4 @@ StartupWMClass=traductor
 Terminal=false
 FIN
 
-echo "Listo. Abre \"Traductor\" desde el menú de aplicaciones."
+echo "Listo. Abre \"Traductor (desarrollo)\" desde el menú de aplicaciones."
