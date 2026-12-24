@@ -1,0 +1,43 @@
+# Traductor
+
+Subtítulos en español, y voz opcional, de todo lo que suena en el PC: navegador,
+llamadas, reproductores. Para Linux con PipeWire. Nunca captura el micrófono.
+
+## Uso
+
+1. `./instalar.sh`
+2. Guarda la clave de [Soniox](https://console.soniox.com) en `.env`: `SONIOX_API_KEY=...`
+3. Abre **Traductor** desde el menú de aplicaciones.
+
+La ventana se arrastra desde cualquier punto y cambia de tamaño por la esquina.
+
+    .venv/bin/python -m traductor             # ventana
+    .venv/bin/python -m traductor --terminal  # sin ventana (--original, --voz)
+    .venv/bin/python -m traductor --consumo   # gasto aproximado
+
+## Cómo funciona
+
+`pw-record` captura la salida de audio, Soniox la transcribe y traduce, y Piper lee
+las frases en local. Con la voz activada, las aplicaciones suenan en una salida virtual
+que se reenvía bajita a los auriculares; la voz va directa a ellos, así que no hay eco.
+Mientras tanto, las teclas de volumen solo cambian el original: el de la voz está en Ajustes.
+
+## Coste y privacidad
+
+- Soniox cobra todo el tiempo de conexión (unos 0,18 $/h), también el silencio. El
+  programa se desconecta tras 30 s sin sonido, pero la música cuenta como sonido.
+- El audio se envía a Soniox mientras el punto de estado está verde. En una llamada,
+  avisa a los demás.
+- El código de Piper es GPL-3.0 y cada voz tiene su licencia: revísalas antes de
+  distribuir el programa.
+
+## Archivos
+
+- Preferencias: `~/.config/traductor/config.json`
+- Consumo: `~/.local/share/traductor/consumo.csv`
+
+## Pruebas
+
+    .venv/bin/python -m unittest pruebas.test_motor        # sin gasto
+    .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
+    .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
