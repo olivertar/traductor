@@ -17,9 +17,10 @@ from traductor.soniox import Sesion
 
 CONFIGURACIONES = {
     "actual": {},
-    "nivel 1": {"endpoint_latency_adjustment_level": 1, "max_endpoint_delay_ms": 1500},
-    "nivel 2": {"endpoint_latency_adjustment_level": 2, "max_endpoint_delay_ms": 1000},
-    "nivel 3": {"endpoint_latency_adjustment_level": 3, "max_endpoint_delay_ms": 500},
+    "solo inglés": {"language_hints": ["en"], "language_hints_strict": True},
+    "dos sentidos": {"translation": {"type": "two_way", "language_a": "en", "language_b": "es"}},
+    "sin fin de frase": {"enable_endpoint_detection": False},
+    "sensible": {"endpoint_sensitivity": 1.0, "max_endpoint_delay_ms": 500},
 }
 
 
@@ -32,10 +33,15 @@ def leer(ruta: str) -> bytes:
 
 
 async def medir(nombre: str, ajustes: dict, audio: bytes, clave: str) -> str:
-    frases, primeras = [], []
+    frases, primeras, llegadas = [], [], []
+    visto = 0
     inicio = time.monotonic()
 
     def recibir(sub):
+        nonlocal visto
+        # Momento medio en que llega cada letra: mide el retraso percibido.
+        llegadas.extend([time.monotonic() - inicio] * max(0, len(sub.firme) - visto))
+        visto = 0 if sub.terminado else len(sub.firme)
         if sub.terminado:
             frases.append(sub.firme.strip())
         elif not primeras and (sub.firme or sub.provisional):
@@ -51,7 +57,8 @@ async def medir(nombre: str, ajustes: dict, audio: bytes, clave: str) -> str:
     await tarea
     r = sesion.retrasos
     return (f"== {nombre}: mediana {statistics.median(r):.2f} s, máximo {max(r):.2f} s, "
-            f"{len(r)} frases, primera palabra {primeras[0]:.2f} s\n   " + "\n   ".join(frases))
+            f"{len(r)} frases, primera palabra {primeras[0]:.2f} s, "
+            f"llegada media {statistics.mean(llegadas):.2f} s\n   " + "\n   ".join(frases))
 
 
 async def principal(ruta: str) -> None:

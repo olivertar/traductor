@@ -20,7 +20,8 @@ La ventana se arrastra desde cualquier punto y cambia de tamaño por la esquina.
 `pw-record` captura la salida de audio, Soniox la transcribe y traduce, y Piper lee
 las frases en local. Con la voz activada, las aplicaciones suenan en una salida virtual
 que se reenvía bajita a los auriculares; la voz va directa a ellos, así que no hay eco.
-Mientras tanto, las teclas de volumen solo cambian el original: el de la voz está en Ajustes.
+Mientras tanto, las teclas de volumen solo cambian el original: el volumen y la velocidad
+de la voz están en Ajustes.
 
 ## Coste y privacidad
 

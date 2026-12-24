@@ -14,7 +14,7 @@ from websockets.asyncio.server import serve
 
 from traductor import config, motor, soniox
 from traductor.captura import BYTES_BLOQUE
-from traductor.voz import Lector, duracion_relativa
+from traductor.voz import Lector, aceleracion, sin_silencios
 
 RUIDO = b"\x00\x10" * (BYTES_BLOQUE // 2)
 SILENCIO = bytes(BYTES_BLOQUE)
@@ -109,18 +109,24 @@ class PruebasMotor(unittest.IsolatedAsyncioTestCase):
 
 
 class PruebasVoz(unittest.TestCase):
-    def test_salta_solo_lo_muy_atrasado(self):
-        lector = Lector("España, hombre", "x", 100)
+    def test_salta_lo_muy_atrasado_y_junta_el_resto(self):
+        lector = Lector(config.Config(), "x")
         for texto in ("uno", "dos", "...", "tres"):
             lector.decir(texto)
         lector._pendientes[0] = (lector._pendientes[0][0] - 60, "uno")
-        self.assertEqual(lector._siguiente()[1], "dos")
+        self.assertEqual(lector._siguiente()[1], "dos tres")
         self.assertEqual(lector.saltadas, 1)
-        self.assertEqual(len(lector._pendientes), 1)
+        self.assertIsNone(lector._siguiente())
 
     def test_acelera_al_atrasarse(self):
-        ritmos = [duracion_relativa(s) for s in (0, 2, 4, 9)]
-        self.assertEqual(ritmos, sorted(ritmos, reverse=True))
+        ritmos = [aceleracion(s) for s in (0, 3, 5, 9)]
+        self.assertEqual(ritmos, sorted(ritmos))
+        self.assertEqual(ritmos[0], 1)
+
+    def test_recorta_el_silencio_de_los_extremos(self):
+        audio = bytes(20_000) + b"\x00\x10" * 1000 + bytes(20_000)
+        self.assertEqual(len(sin_silencios(audio, 1000, 0)), 2 * (1000 + 30 + 29))
+        self.assertEqual(sin_silencios(bytes(100), 1000, 0.1), b"")
 
 
 if __name__ == "__main__":

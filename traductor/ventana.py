@@ -12,7 +12,7 @@ from PySide6.QtCore import QLockFile, QObject, QPointF, QRect, QStandardPaths, Q
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QTextLayout, QTextOption
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QLabel, QMessageBox, QSizeGrip, QSlider, QSpinBox, QToolButton,
+    QHBoxLayout, QLabel, QMessageBox, QSizeGrip, QSizePolicy, QSlider, QSpinBox, QToolButton,
     QVBoxLayout, QWidget,
 )
 
@@ -113,7 +113,11 @@ class Ajustes(QDialog):
         super().__init__(ventana)
         self.ventana, c = ventana, ventana.config
         self.setWindowTitle("Ajustes del traductor")
+        self.setMinimumWidth(620)
+        self.setStyleSheet("Ajustes QWidget { font-size: 13pt; }")
         formulario = QFormLayout()
+        formulario.setVerticalSpacing(14)
+        formulario.setHorizontalSpacing(20)
 
         original = QCheckBox("Mostrar también el inglés")
         original.setChecked(c.con_original)
@@ -128,14 +132,22 @@ class Ajustes(QDialog):
         voz.setCurrentText(c.voz)
         voz.currentTextChanged.connect(lambda v: self._poner("voz", v, True))
         formulario.addRow("Voz", voz)
+        formulario.addRow("Velocidad de la voz", self._barra("velocidad_voz", 60, 150))
+        acelerar = QCheckBox("Acelerar un poco cuando se retrasa")
+        acelerar.setChecked(c.acelerar_voz)
+        acelerar.toggled.connect(lambda v: self._poner("acelerar_voz", v))
+        formulario.addRow("", acelerar)
         formulario.addRow("Volumen de la voz", self._barra("volumen_voz", 10, 100, True))
         formulario.addRow("Volumen del original", self._barra("volumen_original", 0, 100, True))
         formulario.addRow("Pausar tras silencio (s)", self._numero("pausa", 5, 600))
 
         gasto = consumo()
-        formulario.addRow("Consumo aproximado", QLabel("\n".join(
+        etiqueta = QLabel("\n".join(
             f"{nombre}: {gasto[clave] / 60:.0f} min · {coste(gasto[clave]):.2f} $"
-            for nombre, clave in (("Hoy", "hoy"), ("Este mes", "mes"), ("Total", "total")))))
+            for nombre, clave in (("Hoy", "hoy"), ("Este mes", "mes"), ("Total", "total"))))
+        # Sin alto fijo, la nota de abajo le quita sitio y se corta.
+        etiqueta.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        formulario.addRow("Consumo aproximado", etiqueta)
 
         nota = QLabel("El original solo se baja con la voz activada. La primera vez que "
                       "eliges una voz nueva se descarga (60-110 MB).")
@@ -144,6 +156,8 @@ class Ajustes(QDialog):
         botones.button(QDialogButtonBox.Close).setText("Cerrar")
         botones.rejected.connect(self.accept)
         caja = QVBoxLayout(self)
+        caja.setContentsMargins(24, 20, 24, 20)
+        caja.setSpacing(16)
         caja.addLayout(formulario)
         caja.addWidget(nota)
         caja.addWidget(botones)
@@ -158,12 +172,25 @@ class Ajustes(QDialog):
         campo.valueChanged.connect(lambda v: self._poner(nombre, v))
         return campo
 
-    def _barra(self, nombre: str, minimo: int, maximo: int, audio: bool = False) -> QSlider:
+    def _barra(self, nombre: str, minimo: int, maximo: int, audio: bool = False) -> QWidget:
         barra = QSlider(Qt.Horizontal, minimum=minimo, maximum=maximo)
-        barra.setMinimumWidth(180)
+        barra.setMinimumWidth(240)
         barra.setValue(getattr(self.ventana.config, nombre))
-        barra.valueChanged.connect(lambda v: self._poner(nombre, v, audio))
-        return barra
+        cifra = QLabel(f"{barra.value()} %")
+        cifra.setMinimumWidth(60)
+        cifra.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+
+        def cambiar(valor: int) -> None:
+            cifra.setText(f"{valor} %")
+            self._poner(nombre, valor, audio)
+
+        barra.valueChanged.connect(cambiar)
+        fila = QWidget()
+        caja = QHBoxLayout(fila)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.addWidget(barra, 1)
+        caja.addWidget(cifra)
+        return fila
 
 
 class Ventana(QWidget):

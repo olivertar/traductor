@@ -33,6 +33,8 @@ class Config:
     con_original: bool = False
     con_voz: bool = False
     voz: str = "España, hombre"
+    velocidad_voz: int = 100
+    acelerar_voz: bool = True
     volumen_original: int = 40
     volumen_voz: int = 100
     tamano_letra: int = 22

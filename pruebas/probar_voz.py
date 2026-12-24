@@ -8,12 +8,15 @@ import asyncio
 import sys
 import wave
 
+from traductor import enrutado, motor
 from traductor.captura import capturar
 from traductor.config import Config
-from traductor.enrutado import ENTRADA, nodos
-from traductor.motor import Motor
+from traductor.enrutado import nodos
 
 FALSA = "prueba-auriculares"
+# Nombres propios, para poder probar con la aplicación abierta.
+ENTRADA = enrutado.ENTRADA = motor.ENTRADA = "prueba-entrada"
+enrutado.ORIGINAL = "prueba-original"
 
 
 async def principal(ruta: str) -> None:
@@ -27,15 +30,15 @@ async def principal(ruta: str) -> None:
         await asyncio.sleep(0.1)
 
     frases = []
-    motor = Motor(Config(con_voz=True, pausa=60),
+    m = motor.Motor(Config(con_voz=True, pausa=60),
                   lambda s: s.terminado and frases.append((s.firme, s.traducido)),
                   lambda e, d: print("·", d), FALSA)
-    tarea = asyncio.create_task(motor.ejecutar())
-    while not motor.lector or "traductor-voz" not in await nodos():
+    tarea = asyncio.create_task(m.ejecutar())
+    while not m.lector or "traductor-voz" not in await nodos():
         await asyncio.sleep(0.1)
         if tarea.done():
             tarea.result()
-    lector = motor.lector
+    lector = m.lector
 
     mezcla = bytearray()
 
@@ -44,12 +47,12 @@ async def principal(ruta: str) -> None:
             mezcla.extend(bloque)
 
     grabacion = asyncio.create_task(grabar())
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(2)
     sonido = await asyncio.create_subprocess_exec("pw-play", "--target", ENTRADA, ruta)
     await sonido.wait()
     fin_original = len(mezcla)
     await asyncio.sleep(14)  # La voz termina después que el original.
-    motor.detener()
+    m.detener()
     await tarea
     grabacion.cancel()
     await asyncio.gather(grabacion, return_exceptions=True)
@@ -64,9 +67,9 @@ async def principal(ruta: str) -> None:
     print("frases sin traducir (posible eco):", sum(not t for _, t in frases))
     print("espera de la voz por frase:", [round(e, 1) for e in lector.esperas],
           "saltadas:", lector.saltadas)
-    print("pico del original solo (1.er segundo):", pico(mezcla[16000:48000]),
+    print("pico del original solo (1.er segundo):", pico(mezcla[64000:96000]),
           "| pico con voz tras acabar el original:", pico(mezcla[fin_original:]))
-    print("restos:", [n for n in await nodos() if "traductor" in n or n == FALSA])
+    print("restos:", [n for n in await nodos() if n.startswith("prueba-")])
 
 
 asyncio.run(asyncio.wait_for(principal(sys.argv[1]), 900))

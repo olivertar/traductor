@@ -13,7 +13,7 @@ from .soniox import Sesion, Subtitulo
 from .voz import Lector
 
 BLOQUES_PREVIOS = 5  # Medio segundo, para no perder la primera palabra.
-MINIMO_FRAGMENTO = 35  # Letras a partir de las que la voz lee sin esperar al punto.
+MINIMO_FRAGMENTO = 20  # Letras a partir de las que la voz lee sin esperar al punto.
 ERRORES_PERMANENTES = {400, 401, 402, 403}
 
 
@@ -86,7 +86,7 @@ class Motor:
                 try:
                     await self._virtual.abrir(self.config.volumen_original, self.salida)
                     salida = ENTRADA
-                    voz = Lector(self.config.voz, self._virtual.real, self.config.volumen_voz)
+                    voz = Lector(self.config, self._virtual.real)
                     tarea_voz = asyncio.create_task(voz.ejecutar())
                 except RuntimeError as error:
                     self._sin_voz(error)
@@ -115,7 +115,6 @@ class Motor:
                         if elegida != (self.config.con_voz, self.config.voz):
                             return
                         if voz:
-                            voz.volumen = self.config.volumen_voz
                             await self._virtual.volumen(self.config.volumen_original)
             finally:
                 escucha.cancel()
