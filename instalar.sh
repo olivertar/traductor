@@ -8,7 +8,7 @@ for orden in pw-record pw-cat pw-loopback pw-dump wpctl setpriv; do
 done
 [ -x .venv/bin/pip ] || python3 -m venv .venv || {
     echo "Ejecuta antes: sudo apt install python3-venv" >&2; exit 1; }
-.venv/bin/pip install --quiet --requirement requirements.txt
+.venv/bin/pip install --quiet --require-hashes --only-binary :all: --requirement requirements.txt
 
 # Qt necesita libxcb-cursor; si el sistema no la tiene, se guarda una copia local.
 if ! ldconfig -p | grep -q libxcb-cursor.so.0 && [ ! -e .venv/lib-extra/libxcb-cursor.so.0 ]; then
@@ -19,8 +19,7 @@ if ! ldconfig -p | grep -q libxcb-cursor.so.0 && [ ! -e .venv/lib-extra/libxcb-c
     cp -L "$temporal"/x/usr/lib/*/libxcb-cursor.so.0 .venv/lib-extra/
 fi
 
-[ -e voces/es_ES-davefx-medium.onnx ] ||
-    .venv/bin/python -m piper_tts.download_voices --download-dir voces es_ES-davefx-medium
+.venv/bin/python -m traductor.voces es_ES-davefx-medium voces
 
 menu="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$menu"

@@ -8,20 +8,16 @@ import numpy as np
 
 from .captura import CON_NOSOTROS, cerrar_proceso
 from .config import CARPETA_VOCES, VOCES, Config
+from .voces import preparar
 
 RETRASO_MAXIMO = 10.0  # Segundos en espera a partir de los que una frase se salta.
 
 
 def _cargar(nombre: str):
     from piper_tts import PiperVoice
-    from piper_tts.download_voices import download_voice
 
     modelo, _ = VOCES[nombre]
-    ruta = CARPETA_VOCES / f"{modelo}.onnx"
-    if not ruta.exists() or not ruta.with_suffix(".onnx.json").exists():
-        CARPETA_VOCES.mkdir(parents=True, exist_ok=True)
-        download_voice(modelo, CARPETA_VOCES)
-    return PiperVoice.load(ruta)
+    return PiperVoice.load(preparar(modelo, CARPETA_VOCES))
 
 
 def aceleracion(espera: float) -> float:

@@ -37,7 +37,7 @@ Necesitas un PC de 64 bits (amd64) con PipeWire 1.4 y WirePlumber 0.5 o posterio
 probado en **Ubuntu 26.04** y **Debian 13**. Ubuntu 24.04 trae versiones más antiguas y no sirve.
 
 1. Descarga el `.deb` de la [última versión](https://github.com/olivertar/traductor/releases/latest).
-2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.0_amd64.deb`
+2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.1_amd64.deb`
 3. Abre **Traductor** desde el menú de aplicaciones.
 4. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
 
@@ -81,12 +81,14 @@ de la voz están en Ajustes.
     .venv/bin/python -m traductor --terminos  # términos de uso
     ./empaquetar.sh                           # crea dist/traductor_VERSION_amd64.deb
 
-El paquete incluye su propio Python. Su responsable se toma de la configuración de Git o de la
+Las dependencias van con versión exacta y huella SHA-256 en `requirements.txt`, y las voces en
+`traductor/voces.py`: si un archivo no coincide, se rechaza. El paquete incluye su propio Python y
+sus bibliotecas, que `apt` no actualiza por separado: instala las versiones nuevas. Su responsable se toma de la configuración de Git o de la
 variable `MANTENEDOR`.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos  # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
 

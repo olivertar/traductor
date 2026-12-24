@@ -13,7 +13,7 @@ mkdir -p dist/cache
 [ -e dist/cache/python.tar.gz ] || curl -fsSL -o dist/cache/python.tar.gz "$PYTHON_URL"
 echo "$PYTHON_SHA  dist/cache/python.tar.gz" | sha256sum --check --quiet
 
-raiz=$(mktemp -d)
+raiz=$(mktemp -d -p "$PWD/dist")  # En disco: /tmp puede estar en memoria.
 trap 'rm -rf "$raiz"' EXIT
 chmod 755 "$raiz"
 lib="$raiz/usr/lib/traductor"
@@ -21,7 +21,7 @@ doc="$raiz/usr/share/doc/traductor"
 mkdir -p "$raiz"/{DEBIAN,usr/bin,usr/share/applications,usr/share/icons/hicolor/scalable/apps} "$lib" "$doc"
 
 tar -xzf dist/cache/python.tar.gz -C "$lib"
-"$lib/python/bin/python3" -I -m pip install --quiet --no-compile --only-binary :all: \
+"$lib/python/bin/python3" -I -m pip install --quiet --no-compile --require-hashes --only-binary :all: \
     --disable-pip-version-check --cache-dir "$PWD/dist/cache/pip" -r requirements.txt
 
 # Se quita lo que la aplicación no usa.
@@ -97,4 +97,4 @@ Description: Subtítulos y voz en español de lo que suena en el PC
  este proyecto no tiene ninguna relación.
 FIN
 chmod -R u=rwX,go=rX "$raiz"
-dpkg-deb --root-owner-group -Zxz --build "$raiz" "dist/traductor_${version}_amd64.deb"
+dpkg-deb --root-owner-group --threads-max=4 -Zxz --build "$raiz" "dist/traductor_${version}_amd64.deb"
