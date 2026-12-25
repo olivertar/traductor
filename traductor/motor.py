@@ -4,7 +4,7 @@ import asyncio
 import re
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 from .captura import MS_BLOQUE, capturar, hay_sonido
 from .config import Config, anotar_consumo, leer_clave
@@ -30,6 +30,9 @@ def _codigo(error: BaseException) -> int | None:
 
 class Motor:
     """Estados: esperando, traduciendo, pausa, reconectando y aviso."""
+
+    idioma = "es"
+    umbral = 60  # Pico a partir del que un bloque cuenta como sonido.
 
     def __init__(
         self,
@@ -151,16 +154,19 @@ class Motor:
         if subtitulo.terminado:
             self._leido = 0
 
+    def _capturar(self, salida: str | None) -> AsyncIterator[bytes]:
+        return capturar(salida)
+
     async def _escuchar(self, clave: str, salida: str | None) -> None:
         previos: deque[bytes] = deque(maxlen=BLOQUES_PREVIOS)
         callados = fallos = 0
         reintento = 0.0
         if self._cola is None:
             self.al_cambiar("esperando", "Esperando sonido")
-        captura = capturar(salida)
+        captura = self._capturar(salida)
         try:
             async for bloque in captura:
-                sonido = hay_sonido(bloque)
+                sonido = hay_sonido(bloque, self.umbral)
                 callados = 0 if sonido else callados + 1
 
                 if self._tarea and self._tarea.done():
@@ -199,7 +205,7 @@ class Motor:
         self._cola = asyncio.Queue()
         for bloque in previos:
             self._cola.put_nowait(bloque)
-        sesion = Sesion(clave, self._recibir)
+        sesion = Sesion(clave, self._recibir, self.idioma)
         self.sesiones.append(sesion)
         self._leido = 0
         self._tarea = asyncio.create_task(self._ejecutar_sesion(sesion, self._cola))

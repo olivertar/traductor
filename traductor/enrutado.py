@@ -14,6 +14,8 @@ from .captura import CON_NOSOTROS, cerrar_proceso
 
 ENTRADA = "traductor-entrada"
 ORIGINAL = "traductor-original"
+LLAMADA = "traductor-llamada"
+MICROFONO = "traductor-microfono"
 
 
 async def _ejecutar(*orden: str) -> str:
@@ -25,12 +27,20 @@ async def _ejecutar(*orden: str) -> str:
     return salida.decode()
 
 
-async def salida_predeterminada() -> str:
-    texto = await _ejecutar("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@")
+async def _predeterminado(cual: str, falta: str) -> str:
+    texto = await _ejecutar("wpctl", "inspect", cual)
     encontrado = re.search(r'node\.name = "([^"]+)"', texto)
     if not encontrado:
-        raise RuntimeError("No hay ninguna salida de audio.")
+        raise RuntimeError(falta)
     return encontrado[1]
+
+
+async def salida_predeterminada() -> str:
+    return await _predeterminado("@DEFAULT_AUDIO_SINK@", "No hay ninguna salida de audio.")
+
+
+async def microfono_predeterminado() -> str:
+    return await _predeterminado("@DEFAULT_AUDIO_SOURCE@", "No hay ningún micrófono.")
 
 
 async def nodos() -> dict[str, int]:
@@ -98,3 +108,43 @@ class SalidaVirtual:
             pass
         await cerrar_proceso(self._proceso)
         self._proceso = None
+
+
+class MicrofonoVirtual:
+    """Lo que se reproduce en `LLAMADA` sale por un micrófono que eligen las aplicaciones."""
+
+    def __init__(self) -> None:
+        self._proceso = None
+
+    @property
+    def vivo(self) -> bool:
+        return self._proceso is not None and self._proceso.returncode is None
+
+    async def abrir(self) -> None:
+        if MICROFONO in await nodos():
+            raise RuntimeError("Ya hay otro modo llamada abierto.")
+        # Prioridad mínima: nunca deben pasar a ser los dispositivos predeterminados.
+        comunes = "audio.position=[ MONO ] priority.session=1 state.restore-props=false"
+        self._proceso = await asyncio.create_subprocess_exec(
+            *CON_NOSOTROS, "pw-loopback", "--name", "traductor-llamada",
+            "--capture-props",
+            f"{{ media.class=Audio/Sink node.name={LLAMADA} "
+            f'node.description="Traductor (interno, no usar)" {comunes} }}',
+            "--playback-props",
+            f"{{ media.class=Audio/Source node.name={MICROFONO} "
+            f'node.description="Traductor (micrófono)" {comunes} }}',
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            for _ in range(40):
+                if {LLAMADA, MICROFONO} <= (await nodos()).keys():
+                    return
+                await asyncio.sleep(0.05)
+            raise RuntimeError("PipeWire no creó el micrófono virtual.")
+        except BaseException:
+            await self.cerrar()
+            raise
+
+    async def cerrar(self) -> None:
+        if self._proceso is not None:
+            await cerrar_proceso(self._proceso)
+            self._proceso = None

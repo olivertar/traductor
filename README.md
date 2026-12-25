@@ -13,7 +13,8 @@ Hay muchísimo contenido en inglés, y a muchas personas nos cuesta entenderlo c
 Este programa nació para poder seguirlo sin depender de que cada página ofrezca subtítulos o doblaje.
 
 - Funciona con cualquier aplicación: navegador, reproductor, videollamadas.
-- Nunca captura el micrófono, solo lo que sale por los altavoces o auriculares.
+- No captura el micrófono, solo lo que sale por los altavoces o auriculares. La única excepción es el
+  modo llamada, experimental, que hay que iniciar a propósito.
 - Voces en español de España, México y Argentina, generadas en tu propio ordenador.
 - Muestra también el texto original, si lo activas.
 - Enseña el gasto aproximado y se desconecta solo cuando hay silencio.
@@ -54,6 +55,15 @@ que se reenvía bajita a los auriculares; la voz va directa a ellos, así que no
 Mientras tanto, las teclas de volumen solo cambian el original: el volumen y la velocidad
 de la voz están en Ajustes.
 
+## Modo llamada (experimental)
+
+    .venv/bin/python -m traductor --llamada   # --voz-inglesa mujer, --microfono NOMBRE
+
+Oyes al otro en español y él te oye en inglés, con voz sintética. Usa auriculares, cierra la ventana de
+Traductor y, en la aplicación de la llamada, elige el micrófono «Traductor (micrófono)». Intro silencia
+tu micrófono y Ctrl+C termina. También envía tu voz a Soniox y puede costar hasta el doble: son dos
+conexiones. Avisa a los demás y pide permiso.
+
 ## Coste y privacidad
 
 - Soniox cobra todo el tiempo de conexión (unos 0,24 $/h), también el silencio. El
@@ -88,7 +98,7 @@ variable `MANTENEDOR`.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_llamada pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
 

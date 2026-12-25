@@ -28,6 +28,11 @@ VOCES = {
     "México, mujer": ("es_MX-claude-high", None),
     "Argentina, mujer": ("es_AR-daniela-high", None),
 }
+# Para el modo llamada: lo que oye la otra persona. Entrenadas con audio de dominio público.
+VOCES_INGLESAS = {
+    "hombre": ("en_US-john-medium", None),
+    "mujer": ("en_US-ljspeech-medium", None),
+}
 
 
 class FaltaClave(Exception):

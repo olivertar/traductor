@@ -1,4 +1,7 @@
-"""Captura de lo que suena en el PC mediante PipeWire (nunca el micrófono)."""
+"""Captura de audio mediante PipeWire: lo que suena en el PC.
+
+El micrófono solo se captura en el modo llamada, que lo pide de forma expresa.
+"""
 
 import array
 import asyncio
@@ -22,20 +25,23 @@ async def cerrar_proceso(proceso: asyncio.subprocess.Process) -> None:
             await proceso.wait()
 
 
-async def capturar(salida: str | None = None) -> AsyncIterator[bytes]:
+async def capturar(salida: str | None = None, microfono: str | None = None) -> AsyncIterator[bytes]:
     """Entrega bloques PCM s16le mono de 100 ms de la salida de audio.
 
-    Sin `salida`, sigue la salida predeterminada del sistema.
+    Sin `salida`, sigue la salida predeterminada del sistema. Con `microfono` captura
+    esa entrada en lugar de una salida.
     """
+    # Sin stream.capture.sink PipeWire grabaría el micrófono.
+    propiedades = ("node.name=traductor-microfono-captura node.dont-fallback=true" if microfono
+                   else "stream.capture.sink=true node.name=traductor-captura")
     orden = [
         *CON_NOSOTROS, "pw-record", "--raw", "--format", "s16",
         "--rate", str(FRECUENCIA), "--channels", "1",
         "--latency", "50ms",
-        # Sin stream.capture.sink PipeWire grabaría el micrófono.
-        "--properties", "{ stream.capture.sink=true node.name=traductor-captura }",
+        "--properties", f"{{ {propiedades} }}",
     ]
-    if salida:
-        orden += ["--target", salida]
+    if microfono or salida:
+        orden += ["--target", microfono or salida]
     proceso = await asyncio.create_subprocess_exec(
         *orden, "-",
         stdout=asyncio.subprocess.PIPE,

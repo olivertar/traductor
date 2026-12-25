@@ -7,16 +7,17 @@ from collections import deque
 import numpy as np
 
 from .captura import CON_NOSOTROS, cerrar_proceso
-from .config import CARPETA_VOCES, VOCES, Config
+from .config import CARPETA_VOCES, VOCES, VOCES_INGLESAS, Config
 from .voces import preparar
 
 RETRASO_MAXIMO = 10.0  # Segundos en espera a partir de los que una frase se salta.
+TODAS = VOCES | VOCES_INGLESAS
 
 
 def _cargar(nombre: str):
     from piper_tts import PiperVoice
 
-    modelo, _ = VOCES[nombre]
+    modelo, _ = TODAS[nombre]
     return PiperVoice.load(preparar(modelo, CARPETA_VOCES))
 
 
@@ -43,8 +44,9 @@ class Lector:
     El volumen y la velocidad de `config` se aplican desde la frase siguiente.
     """
 
-    def __init__(self, config: Config, destino: str):
+    def __init__(self, config: Config, destino: str, retraso_maximo: float = RETRASO_MAXIMO):
         self.config, self.nombre, self.destino = config, config.voz, destino
+        self.retraso_maximo = retraso_maximo
         self.saltadas = 0
         self.esperas: deque[float] = deque(maxlen=500)
         self._pendientes: deque[tuple[float, str]] = deque()
@@ -57,7 +59,7 @@ class Lector:
 
     def _siguiente(self) -> tuple[float, str] | None:
         ahora = time.monotonic()
-        while len(self._pendientes) > 1 and ahora - self._pendientes[0][0] > RETRASO_MAXIMO:
+        while len(self._pendientes) > 1 and ahora - self._pendientes[0][0] > self.retraso_maximo:
             self._pendientes.popleft()
             self.saltadas += 1
         if not self._pendientes:
@@ -70,7 +72,7 @@ class Lector:
 
     async def ejecutar(self) -> None:
         voz = await asyncio.to_thread(_cargar, self.nombre)
-        _, hablante = VOCES[self.nombre]
+        _, hablante = TODAS[self.nombre]
         proceso = await asyncio.create_subprocess_exec(
             *CON_NOSOTROS, "pw-cat", "--playback", "--raw", "--format", "s16",
             "--rate", str(voz.config.sample_rate), "--channels", "1", "--latency", "50ms",

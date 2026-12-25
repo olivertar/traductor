@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from traductor import voces
-from traductor.config import VOCES
+from traductor.config import VOCES, VOCES_INGLESAS
 
 MODELO = "es_ES-prueba-medium"
 BUENO = b"contenido bueno"
@@ -29,7 +29,7 @@ class PruebasVoces(unittest.TestCase):
                                  side_effect=lambda *_a, **_k: BytesIO(contenido))
 
     def test_todas_las_voces_tienen_huella(self):
-        self.assertEqual({modelo for modelo, _ in VOCES.values()},
+        self.assertEqual({modelo for modelo, _ in (VOCES | VOCES_INGLESAS).values()},
                          set(voces.HUELLAS) - {MODELO})
 
     def test_descarga_y_no_repite(self):

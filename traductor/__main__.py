@@ -5,7 +5,7 @@ import html
 import re
 import sys
 
-from .config import Config, consumo, coste
+from .config import VOCES_INGLESAS, Config, consumo, coste
 from .textos import EN_TERMINAL, TERMINOS
 
 
@@ -26,6 +26,11 @@ def main() -> None:
     parser.add_argument("--terminos", action="store_true", help="muestra los términos de uso y sale")
     parser.add_argument("--aceptar-terminos", action="store_true",
                         help="acepta los términos de uso y sale")
+    parser.add_argument("--llamada", action="store_true",
+                        help="traduce una llamada en los dos sentidos (experimental, usa el micrófono)")
+    parser.add_argument("--voz-inglesa", choices=VOCES_INGLESAS, default="hombre",
+                        help="voz que oye la otra persona en una llamada")
+    parser.add_argument("--microfono", help="micrófono concreto para la llamada")
     opciones = parser.parse_args()
 
     if opciones.consumo:
@@ -36,6 +41,14 @@ def main() -> None:
     if opciones.aceptar_terminos:
         config.aceptar_terminos()
         return print("Términos aceptados.")
+    if opciones.llamada:
+        if not config.terminos_al_dia:
+            sys.exit(EN_TERMINAL)
+        if opciones.pausa:
+            config.pausa = opciones.pausa
+        from .llamada import ejecutar
+
+        return ejecutar(config, opciones.voz_inglesa, opciones.microfono, opciones.salida)
     if opciones.terminal:
         if not config.terminos_al_dia:
             sys.exit(EN_TERMINAL)

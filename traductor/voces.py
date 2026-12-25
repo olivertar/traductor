@@ -26,6 +26,12 @@ HUELLAS = {
     "es_AR-daniela-high": (
         "7ceb1fc0dab349418c5b54a639ae9ee595212d7c9ea422220d8419163d5cc985",
         "aedbf69647e1d754c62ecf8e0366ca5f16af3e768e3c6b5329af6eb6bde3852b"),
+    "en_US-john-medium": (
+        "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988",
+        "af60f177b6b550f3d7a302720c0fb89e7f94a82b5dca464775ef63b1c69ba09a"),
+    "en_US-ljspeech-medium": (
+        "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+        "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860"),
 }
 
 
