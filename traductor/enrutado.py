@@ -148,3 +148,42 @@ class MicrofonoVirtual:
         if self._proceso is not None:
             await cerrar_proceso(self._proceso)
             self._proceso = None
+
+
+def por_desviar(objetos: list[dict]) -> dict[int, int]:
+    """Flujo de otra aplicación -> número de serie del dispositivo virtual que le toca."""
+    props = {o["id"]: p for o in objetos if (p := (o.get("info") or {}).get("props"))}
+    serie = {p["node.name"]: p.get("object.serial") for p in props.values() if "node.name" in p}
+    destinos = {"Stream/Output/Audio": serie.get(ENTRADA), "Stream/Input/Audio": serie.get(MICROFONO)}
+    return {
+        numero: destinos[p["media.class"]] for numero, p in props.items()
+        if destinos.get(p.get("media.class")) is not None
+        and not str(p.get("node.name", "")).startswith("traductor-")
+        # Quien graba o mide lo que suena no está usando el micrófono.
+        and not p.get("stream.capture.sink") and not p.get("stream.monitor")
+    }
+
+
+class Desvio:
+    """Lleva las aplicaciones a los dispositivos virtuales, elijan lo que elijan en sus ajustes.
+
+    Cada flujo se mueve una sola vez: si después se cambia a mano, se respeta.
+    """
+
+    def __init__(self) -> None:
+        self.movidos: dict[int, int] = {}
+
+    async def revisar(self) -> None:
+        for numero, serie in por_desviar(json.loads(await _ejecutar("pw-dump"))).items():
+            if numero not in self.movidos:
+                await _ejecutar("pw-metadata", str(numero), "target.object", str(serie), "Spa:Id")
+                self.movidos[numero] = serie
+
+    async def deshacer(self) -> None:
+        """Cada aplicación vuelve al dispositivo que tenía elegido."""
+        for numero in self.movidos:
+            try:
+                await _ejecutar("pw-metadata", "-d", str(numero), "target.object")
+            except RuntimeError:
+                pass  # La aplicación ya cerró ese flujo.
+        self.movidos.clear()

@@ -16,7 +16,7 @@ from dataclasses import replace
 from .captura import BYTES_BLOQUE, capturar
 from .config import CARPETA_VOCES, VOCES_INGLESAS, Config, coste
 from .conversacion import Conversacion
-from .enrutado import LLAMADA, MICROFONO, MicrofonoVirtual, microfono_predeterminado
+from .enrutado import LLAMADA, MICROFONO, Desvio, MicrofonoVirtual, microfono_predeterminado
 from .motor import Motor
 from .soniox import Subtitulo
 from .voces import preparar
@@ -76,6 +76,15 @@ class MotorMicrofono(Motor):
             for tarea in tareas:
                 tarea.cancel()
             await asyncio.gather(*tareas, return_exceptions=True)
+
+
+async def _desviar(desvio: Desvio) -> None:
+    while True:
+        try:
+            await desvio.revisar()
+        except (RuntimeError, ValueError):
+            pass  # Un flujo que se cierra a la vez: se repite enseguida.
+        await asyncio.sleep(1.5)
 
 
 async def _calibrar(microfono: str) -> int:
@@ -160,13 +169,15 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
             bucle.add_signal_handler(senal, parada.set)
         if sys.stdin.isatty():
             bucle.add_reader(sys.stdin, tecla)
-        aviso(f"Listo (umbral {umbral}). En los ajustes de audio de la llamada (Meet, Zoom...) "
-              "elige:")
-        aviso("    Micrófono: «Traductor (micrófono)»     Altavoz: «Traductor»")
+        aviso(f"Listo (umbral {umbral}). La llamada pasa sola por el traductor: no hace falta "
+              "cambiar nada en Meet, Zoom...")
+        aviso("Las aplicaciones reciben tu voz traducida. Al salir, vuelven a tu micrófono normal.")
         aviso("Intro silencia o activa tu micrófono. Ctrl+C para salir.")
 
         tareas = [asyncio.create_task(m.ejecutar()) for m in motores]
         fin = asyncio.create_task(parada.wait())
+        desvio = Desvio()
+        vigia = asyncio.create_task(_desviar(desvio))
         try:
             while not any(t.done() for t in (*tareas, fin)):
                 await asyncio.wait({*tareas, fin}, timeout=1, return_when=asyncio.FIRST_COMPLETED)
@@ -181,6 +192,9 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
             aviso("Cerrando...")
             for motor in motores:
                 motor.detener()
+            vigia.cancel()
+            await asyncio.gather(vigia, return_exceptions=True)
+            await desvio.deshacer()
             resultados = await asyncio.gather(*tareas, return_exceptions=True)
             if conversacion:
                 conversacion.cerrar()

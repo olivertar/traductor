@@ -10,7 +10,7 @@ from unittest import mock
 from websockets.asyncio.server import serve
 
 from pruebas.test_motor import RUIDO, SILENCIO, tokens
-from traductor import config, llamada, motor, soniox
+from traductor import config, enrutado, llamada, motor, soniox
 from traductor.captura import BYTES_BLOQUE
 
 
@@ -88,6 +88,26 @@ class PruebasUmbral(unittest.TestCase):
         self.assertEqual(llamada.umbral_de_ruido([SILENCIO] * 5), llamada.UMBRAL_MINIMO)
         self.assertEqual(llamada.umbral_de_ruido([ruido] * 5 + [RUIDO]), 600)
         self.assertEqual(llamada.umbral_de_ruido([RUIDO] * 5), llamada.UMBRAL_MAXIMO)
+
+
+class PruebasDesvio(unittest.TestCase):
+    def test_mueve_solo_flujos_de_otras_aplicaciones(self):
+        def nodo(numero, clase, nombre, **otros):
+            return {"id": numero, "info": {"props": {
+                "media.class": clase, "node.name": nombre, "object.serial": numero + 100, **otros}}}
+
+        objetos = [
+            {"id": 1}, {"id": 2, "info": None},
+            nodo(10, "Audio/Sink", enrutado.ENTRADA), nodo(11, "Audio/Source", enrutado.MICROFONO),
+            nodo(20, "Stream/Output/Audio", "Google Chrome"),
+            nodo(21, "Stream/Input/Audio", "Google Chrome input"),
+            nodo(22, "Stream/Output/Audio", "traductor-voz"),
+            nodo(23, "Stream/Input/Audio", "traductor-microfono-captura"),
+            nodo(24, "Stream/Input/Audio", "grabador", **{"stream.capture.sink": True}),
+        ]
+        self.assertEqual(enrutado.por_desviar(objetos), {20: 110, 21: 111})
+        # Sin salida virtual (voz desactivada) el sonido no se toca.
+        self.assertEqual(enrutado.por_desviar(objetos[:2] + objetos[3:]), {21: 111})
 
 
 if __name__ == "__main__":
