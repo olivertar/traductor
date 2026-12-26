@@ -6,6 +6,7 @@ Tú hablas en español -> voz en inglés en un micrófono virtual que se elige e
 
 import array
 import asyncio
+import faulthandler
 import signal
 import statistics
 import sys
@@ -22,6 +23,7 @@ from .voces import preparar
 from .voz import Lector
 
 BLOQUES_CALIBRADO = 20
+SEGUNDOS_CIERRE = 15  # Si el cierre tarda más, se fuerza.
 UMBRAL_MINIMO, UMBRAL_MAXIMO = 300, 3000
 
 
@@ -173,9 +175,15 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
                     raise RuntimeError("El micrófono virtual se cerró.")
         finally:
             fin.cancel()
+            # Funciona aunque se bloquee una biblioteca, y muestra dónde. Los procesos de audio
+            # terminan con el nuestro.
+            faulthandler.dump_traceback_later(SEGUNDOS_CIERRE, exit=True)
+            aviso("Cerrando...")
             for motor in motores:
                 motor.detener()
             resultados = await asyncio.gather(*tareas, return_exceptions=True)
+            if conversacion:
+                conversacion.cerrar()
         for resultado in resultados:
             if isinstance(resultado, BaseException):
                 raise resultado
