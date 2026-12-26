@@ -64,6 +64,15 @@ Traductor y, en la aplicación de la llamada, elige el micrófono «Traductor (m
 tu micrófono y Ctrl+C termina. También envía tu voz a Soniox y puede costar hasta el doble: son dos
 conexiones. Avisa a los demás y pide permiso.
 
+## Guardar la conversación
+
+El botón **Guardar** (o `--guardar` en la terminal y en el modo llamada) escribe lo que se oye en
+`Documentos/Traductor/FECHA_HORA.md`: hora, texto original y traducción. Es texto sencillo, listo para leerlo
+o para pedirle un resumen a una IA. Está apagado cada vez que abres el programa, no guarda audio y el
+archivo solo lo puede leer tu usuario. En una llamada, avisa y pide permiso.
+
+En el modo llamada se distingue «Yo» de «Otro». Fuera de él no se separa quién habla ni se incluye tu voz.
+
 ## Coste y privacidad
 
 - Soniox cobra todo el tiempo de conexión (unos 0,24 $/h), también el silencio. El
@@ -79,6 +88,7 @@ conexiones. Avisa a los demás y pide permiso.
 - Claves: `~/.config/traductor/claves.json` (solo legible por tu usuario). Para desarrollo
   también vale `SONIOX_API_KEY=...` en `.env`.
 - Consumo: `~/.local/share/traductor/consumo.csv`
+- Conversaciones guardadas: `~/Documentos/Traductor/`
 
 ## Desarrollo
 
@@ -98,7 +108,7 @@ variable `MANTENEDOR`.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_llamada pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_llamada pruebas.test_conversacion pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
 

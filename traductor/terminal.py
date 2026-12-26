@@ -7,6 +7,7 @@ import statistics
 import sys
 
 from .config import Config, coste
+from .conversacion import Conversacion
 from .motor import Motor
 from .soniox import Subtitulo
 
@@ -47,9 +48,14 @@ def resumen(motor: Motor) -> None:
               f"máximo {max(retrasos):.1f} s ({len(retrasos)} frases).")
 
 
-def ejecutar(config: Config, salida: str | None) -> None:
+def ejecutar(config: Config, salida: str | None, guardar: bool = False) -> None:
     motor = Motor(config, Pantalla(config.con_original).mostrar,
                   lambda _estado, detalle: aviso(detalle), salida)
+
+    conversacion = Conversacion(al_fallar=aviso)
+    if guardar:
+        motor.al_hablar = lambda bloque: conversacion.anotar("Audio", bloque)
+        aviso("Guardando la conversación. Avisa a los demás si es una llamada.")
 
     async def principal() -> None:
         bucle = asyncio.get_running_loop()
@@ -61,6 +67,9 @@ def ejecutar(config: Config, salida: str | None) -> None:
     try:
         asyncio.run(principal())
     except Exception as error:
-        resumen(motor)
         sys.exit(f"Error: {error}")
-    resumen(motor)
+    finally:
+        conversacion.cerrar()
+        resumen(motor)
+        if conversacion.ruta:
+            aviso(f"Conversación guardada en {conversacion.ruta}")

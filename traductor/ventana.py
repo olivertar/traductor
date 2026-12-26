@@ -21,8 +21,9 @@ from .config import (
     PRECIO_HORA, RAIZ, VOCES, Config, FaltaClave, consumo, coste, guardar_clave,
     leer_clave, leer_clave_organizacion, minutos_restantes,
 )
+from .conversacion import Conversacion, carpeta_conversaciones, preparar_carpeta
 from .motor import Motor
-from .soniox import ErrorSoniox, Subtitulo
+from .soniox import Bloque, ErrorSoniox, Subtitulo
 from .textos import ACERCA, TERMINOS
 
 MINUTOS_AVISO = 30  # Saldo a partir del que se avisa.
@@ -40,6 +41,7 @@ class Puente(QObject):
     estado = Signal(str, str)
     fin = Signal(object)
     saldo = Signal(object)
+    sin_guardar = Signal(str)
 
 
 class Texto(QWidget):
@@ -147,6 +149,11 @@ class Ajustes(QDialog):
         formulario.addRow("Volumen de la voz", self._barra("volumen_voz", 10, 100, True))
         formulario.addRow("Volumen del original", self._barra("volumen_original", 0, 100, True))
         formulario.addRow("Pausar tras silencio (s)", self._numero("pausa", 5, 600))
+
+        carpeta = QPushButton("Abrir carpeta")
+        carpeta.setAutoDefault(False)
+        carpeta.clicked.connect(ventana.abrir_conversaciones)
+        formulario.addRow("Conversaciones", carpeta)
 
         nota = QLabel("El original solo se baja con la voz activada. La primera vez que "
                       "eliges una voz nueva se descarga (60-110 MB).")
@@ -440,12 +447,18 @@ class Ventana(QWidget):
         self.boton = self._boton("", "Iniciar o parar", self.alternar)
         self.boton_voz = self._boton("Voz", "Leer la traducción en voz alta", self.alternar_voz)
         self.boton_voz.setCheckable(True)
+        self.boton_guardar = self._boton(
+            "Guardar", "Guardar la conversación en un archivo de texto.\n"
+            "En una llamada, avisa a los demás y pide permiso.", self.alternar_guardado)
+        self.boton_guardar.setObjectName("guardar")
+        self.boton_guardar.setCheckable(True)
+        self.conversacion: Conversacion | None = None
         barra = QHBoxLayout()
         barra.setContentsMargins(0, 0, 0, 0)
         for elemento in (self.punto, self.detalle):
             barra.addWidget(elemento)
         barra.addStretch()
-        for elemento in (self.boton, self.boton_voz,
+        for elemento in (self.boton, self.boton_voz, self.boton_guardar,
                          self._boton("Ajustes", "Letra, voz, volumen y consumo", self.ajustes),
                          self._boton("✕", "Cerrar", self.close)):
             barra.addWidget(elemento)
@@ -467,13 +480,15 @@ class Ventana(QWidget):
             "Ventana QToolButton { color: #e8eaed; background: rgba(255,255,255,28);"
             " border: none; border-radius: 5px; padding: 3px 9px; font-size: 12px; }"
             "Ventana QToolButton:hover { background: rgba(255,255,255,60); }"
-            "Ventana QToolButton:checked { background: #1a73e8; }")
+            "Ventana QToolButton:checked { background: #1a73e8; }"
+            "Ventana QToolButton#guardar:checked { background: #c5221f; }")
 
         self.puente = Puente()
         self.puente.subtitulo.connect(self._subtitulo)
         self.puente.estado.connect(self._estado)
         self.puente.fin.connect(self._fin)
         self.puente.saldo.connect(self._saldo)
+        self.puente.sin_guardar.connect(self._sin_guardar)
         self.vigia = QTimer(self, interval=60_000)
         self.vigia.timeout.connect(self.vigilar_saldo)
         self.vigia.start()
@@ -513,6 +528,9 @@ class Ventana(QWidget):
         self.texto.vaciar()
         self.motor = motor = Motor(
             self.config, self.puente.subtitulo.emit, self.puente.estado.emit, self.salida)
+        motor.al_hablar = self._anotar
+        if self.boton_guardar.isChecked():
+            self._empezar_a_guardar()
 
         def trabajar() -> None:
             error = None
@@ -543,6 +561,7 @@ class Ventana(QWidget):
         if self.hilo:
             self.hilo.join()
         self.hilo = self.motor = None
+        self._dejar_de_guardar()
         self.boton.setEnabled(True)
         if self.cerrando:
             return QApplication.quit()
@@ -555,6 +574,45 @@ class Ventana(QWidget):
             self.avisar_saldo("Sin saldo en Soniox, o límite de gasto alcanzado.")
         else:
             self.texto.avisar(str(error or ""))
+
+    # --- Conversación ----------------------------------------------------
+    # El botón no se recuerda al cerrar: guardar es siempre una decisión consciente.
+    def alternar_guardado(self) -> None:
+        guardar = self.boton_guardar.isChecked()
+        self._marcar_guardado(guardar)
+        if not guardar:
+            self._dejar_de_guardar()
+        elif self.activo:
+            self._empezar_a_guardar()
+
+    def _marcar_guardado(self, guardar: bool) -> None:
+        self.boton_guardar.setChecked(guardar)
+        self.boton_guardar.setText("Guardando" if guardar and self.activo else "Guardar")
+
+    def _empezar_a_guardar(self) -> None:
+        self.conversacion = Conversacion(al_fallar=self.puente.sin_guardar.emit)
+
+    def _dejar_de_guardar(self) -> None:
+        conversacion, self.conversacion = self.conversacion, None
+        if conversacion:
+            conversacion.cerrar()
+
+    def _anotar(self, bloque: Bloque) -> None:  # Llega desde el hilo del motor.
+        if conversacion := self.conversacion:
+            conversacion.anotar("Audio", bloque)
+
+    def _sin_guardar(self, mensaje: str) -> None:
+        self.conversacion = None
+        self._marcar_guardado(False)
+        self.texto.avisar(mensaje)
+        self.ultimo = time.monotonic()
+
+    def abrir_conversaciones(self) -> None:
+        try:
+            carpeta = preparar_carpeta(carpeta_conversaciones())
+        except OSError as error:
+            return self.texto.avisar(f"No se pudo abrir la carpeta: {error.strerror}")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(carpeta)))
 
     # --- Saldo -----------------------------------------------------------
     def vigilar_saldo(self) -> None:
@@ -604,6 +662,7 @@ class Ventana(QWidget):
         self.detalle.setText(detalle if len(detalle) < 60 else detalle[:57] + "...")
         self.detalle.setToolTip(detalle)
         self.boton.setText("Parar" if self.activo else "Iniciar")
+        self._marcar_guardado(self.boton_guardar.isChecked())
         self.boton_voz.setChecked(self.config.con_voz)
 
     def _tic(self) -> None:
@@ -672,7 +731,7 @@ def _preparar_qt() -> None:
         ctypes.CDLL(str(local), mode=ctypes.RTLD_GLOBAL)
 
 
-def ejecutar(config: Config, salida: str | None) -> int:
+def ejecutar(config: Config, salida: str | None, guardar: bool = False) -> int:
     _preparar_qt()
     app = QApplication(sys.argv[:1])
     app.setApplicationName("traductor")
@@ -690,6 +749,7 @@ def ejecutar(config: Config, salida: str | None) -> int:
             return 0
         config.aceptar_terminos()
     ventana = Ventana(config, salida)
+    ventana._marcar_guardado(guardar)
     for senal in (signal.SIGINT, signal.SIGTERM):
         signal.signal(senal, lambda *_: ventana.close())
     ventana.show()

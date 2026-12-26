@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from .captura import MS_BLOQUE, capturar, hay_sonido
 from .config import Config, anotar_consumo, leer_clave
 from .enrutado import ENTRADA, SalidaVirtual, nodos
-from .soniox import ErrorSoniox, Sesion, Subtitulo
+from .soniox import Bloque, ErrorSoniox, Sesion, Subtitulo
 from .voz import Lector
 
 BLOQUES_PREVIOS = 5  # Medio segundo, para no perder la primera palabra.
@@ -45,6 +45,7 @@ class Motor:
         self.al_subtitular = al_subtitular
         self.al_cambiar = al_cambiar
         self.salida = salida
+        self.al_hablar: Callable[[Bloque], None] = lambda bloque: None
         self.sesiones: list[Sesion] = []
         self.lector: Lector | None = None
         self._cola: asyncio.Queue | None = None
@@ -205,7 +206,7 @@ class Motor:
         self._cola = asyncio.Queue()
         for bloque in previos:
             self._cola.put_nowait(bloque)
-        sesion = Sesion(clave, self._recibir, self.idioma)
+        sesion = Sesion(clave, self._recibir, self.idioma, self.al_hablar)
         self.sesiones.append(sesion)
         self._leido = 0
         self._tarea = asyncio.create_task(self._ejecutar_sesion(sesion, self._cola))

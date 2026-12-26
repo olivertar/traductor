@@ -20,6 +20,8 @@ def main() -> None:
     parser.add_argument("--consumo", action="store_true", help="muestra lo gastado y sale")
     parser.add_argument("--original", action="store_true", help="muestra también el inglés")
     parser.add_argument("--voz", action="store_true", help="lee la traducción en voz alta")
+    parser.add_argument("--guardar", action="store_true",
+                        help="guarda la conversación en un archivo de texto")
     parser.add_argument("--pausa", type=int, metavar="SEG",
                         help="segundos de silencio antes de desconectar")
     parser.add_argument("--salida", help="captura una salida de audio concreta (pruebas)")
@@ -48,7 +50,8 @@ def main() -> None:
             config.pausa = opciones.pausa
         from .llamada import ejecutar
 
-        return ejecutar(config, opciones.voz_inglesa, opciones.microfono, opciones.salida)
+        return ejecutar(config, opciones.voz_inglesa, opciones.microfono, opciones.salida,
+                        opciones.guardar)
     if opciones.terminal:
         if not config.terminos_al_dia:
             sys.exit(EN_TERMINAL)
@@ -58,13 +61,13 @@ def main() -> None:
             config.pausa = opciones.pausa
         from .terminal import ejecutar
 
-        return ejecutar(config, opciones.salida)
+        return ejecutar(config, opciones.salida, opciones.guardar)
 
     config.con_original |= opciones.original
     config.con_voz |= opciones.voz
     from .ventana import ejecutar
 
-    sys.exit(ejecutar(config, opciones.salida))
+    sys.exit(ejecutar(config, opciones.salida, opciones.guardar))
 
 
 if __name__ == "__main__":

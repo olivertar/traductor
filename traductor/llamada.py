@@ -14,6 +14,7 @@ from dataclasses import replace
 
 from .captura import BYTES_BLOQUE, capturar
 from .config import CARPETA_VOCES, VOCES_INGLESAS, Config, coste
+from .conversacion import Conversacion
 from .enrutado import LLAMADA, MICROFONO, MicrofonoVirtual, microfono_predeterminado
 from .motor import Motor
 from .soniox import Subtitulo
@@ -117,7 +118,7 @@ def _resumen(nombre: str, motor: Motor, lector: Lector | None) -> float:
 
 
 async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
-                   salida: str | None) -> None:
+                   salida: str | None, conversacion: Conversacion | None) -> None:
     microfono = microfono or await microfono_predeterminado()
     if microfono == MICROFONO:
         raise RuntimeError("El micrófono predeterminado es el del traductor. "
@@ -139,6 +140,9 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
         yo = MotorMicrofono(replace(config, voz=voz_inglesa, volumen_voz=100, velocidad_voz=100),
                             _mostrar("YO  "), lambda _e, detalle: aviso(f"Yo: {detalle}"), microfono)
         yo.umbral = umbral
+        if conversacion:
+            entrada.al_hablar = lambda bloque: conversacion.anotar("Otro", bloque)
+            yo.al_hablar = lambda bloque: conversacion.anotar("Yo", bloque)
         motores = [entrada, yo]
 
         def tecla() -> None:
@@ -184,12 +188,21 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
             aviso(f"Coste aproximado: {coste(total):.4f} $.")
 
 
-def ejecutar(config: Config, voz_inglesa: str, microfono: str | None, salida: str | None) -> None:
+def ejecutar(config: Config, voz_inglesa: str, microfono: str | None, salida: str | None,
+             guardar: bool = False) -> None:
+    conversacion = Conversacion(llamada=True, al_fallar=aviso) if guardar else None
     aviso("Modo llamada, experimental. Usa auriculares. Se envían a Soniox tu voz y la de los "
           "demás: avísales y pide permiso.")
+    if guardar:
+        aviso("Guardando la conversación en un archivo: díselo también a los demás.")
     try:
-        asyncio.run(_llamada(config, voz_inglesa, microfono, salida))
+        asyncio.run(_llamada(config, voz_inglesa, microfono, salida, conversacion))
     except KeyboardInterrupt:
         pass
     except Exception as error:
         sys.exit(f"Error: {error}")
+    finally:
+        if conversacion:
+            conversacion.cerrar()
+            if conversacion.ruta:
+                aviso(f"Conversación guardada en {conversacion.ruta}")
