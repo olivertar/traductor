@@ -79,6 +79,8 @@ En el modo llamada se distingue «Yo» de «Otro». Fuera de él no se separa qu
   programa se desconecta tras 30 s sin sonido, pero la música cuenta como sonido.
 - El audio se envía a Soniox mientras el punto de estado está verde. En una llamada,
   avisa a los demás.
+- La voz se genera en tu ordenador. ONNX Runtime, la biblioteca que la ejecuta, envía por defecto datos
+  técnicos a Microsoft: Traductor lo desactiva. La versión 0.1.1 y anteriores no lo hacían.
 - El código de Piper es GPL-3.0 y cada voz tiene su licencia: revísalas antes de
   distribuir el programa.
 
@@ -108,7 +110,7 @@ variable `MANTENEDOR`.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_llamada pruebas.test_conversacion pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_llamada pruebas.test_conversacion pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces pruebas.test_telemetria  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
 
