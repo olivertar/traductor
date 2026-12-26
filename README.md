@@ -38,7 +38,7 @@ Necesitas un PC de 64 bits (amd64) con PipeWire 1.4 y WirePlumber 0.5 o posterio
 probado en **Ubuntu 26.04** y **Debian 13**. Ubuntu 24.04 trae versiones más antiguas y no sirve.
 
 1. Descarga el `.deb` de la [última versión](https://github.com/olivertar/traductor/releases/latest).
-2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.1_amd64.deb`
+2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.2_amd64.deb`
 3. Abre **Traductor** desde el menú de aplicaciones.
 4. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
 
