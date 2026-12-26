@@ -14,6 +14,9 @@ ESPERA_MICROFONO = 5  # Segundos sin recibir nada.
 
 # Si el programa muere de golpe, el sistema cierra también sus procesos de audio.
 CON_NOSOTROS = ("setpriv", "--pdeathsig", "TERM", "--")
+# Ctrl+C en la terminal llega a todo su grupo: sin esto, el audio moriría antes de poder
+# devolver la salida predeterminada a su sitio.
+APARTE = {"start_new_session": True}
 
 
 async def cerrar_proceso(proceso: asyncio.subprocess.Process) -> None:
@@ -48,7 +51,7 @@ async def capturar(salida: str | None = None, microfono: str | None = None) -> A
     proceso = await asyncio.create_subprocess_exec(
         *orden, "-",
         stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, **APARTE,
     )
     try:
         while True:

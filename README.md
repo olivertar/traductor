@@ -60,7 +60,7 @@ de la voz están en Ajustes.
     .venv/bin/python -m traductor --llamada   # --voz-inglesa mujer, --microfono NOMBRE
 
 Oyes al otro en español y él te oye en inglés, con voz sintética. Usa auriculares, cierra la ventana de
-Traductor y, en la aplicación de la llamada, elige el micrófono «Traductor (micrófono)». Intro silencia
+Traductor y, en la aplicación de la llamada, elige el micrófono «Traductor (micrófono)» y el altavoz «Traductor». Intro silencia
 tu micrófono y Ctrl+C termina. También envía tu voz a Soniox y puede costar hasta el doble: son dos
 conexiones. Avisa a los demás y pide permiso.
 

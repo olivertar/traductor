@@ -6,7 +6,7 @@ from collections import deque
 
 import numpy as np
 
-from .captura import CON_NOSOTROS, cerrar_proceso
+from .captura import APARTE, CON_NOSOTROS, cerrar_proceso
 from .config import CARPETA_VOCES, VOCES, VOCES_INGLESAS, Config
 from .voces import preparar
 
@@ -81,7 +81,7 @@ class Lector:
             "--properties", "{ node.name=traductor-voz node.dont-fallback=true "
                             "node.linger=true state.restore-props=false }",
             "-", stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **APARTE)
         hasta = 0.0  # Momento en que termina lo ya enviado.
         try:
             while True:

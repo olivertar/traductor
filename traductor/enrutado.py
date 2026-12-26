@@ -10,7 +10,7 @@ import asyncio
 import json
 import re
 
-from .captura import CON_NOSOTROS, cerrar_proceso
+from .captura import APARTE, CON_NOSOTROS, cerrar_proceso
 
 ENTRADA = "traductor-entrada"
 ORIGINAL = "traductor-original"
@@ -20,7 +20,7 @@ MICROFONO = "traductor-microfono"
 
 async def _ejecutar(*orden: str) -> str:
     proceso = await asyncio.create_subprocess_exec(
-        *orden, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        *orden, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, **APARTE)
     salida, error = await proceso.communicate()
     if proceso.returncode:
         raise RuntimeError(f"{orden[0]}: {(error or salida).decode(errors='replace').strip()}")
@@ -74,7 +74,7 @@ class SalidaVirtual:
             f"{{ node.name={ORIGINAL} node.description=\"Traductor (original)\" "
             f"target.object=\"{self.real}\" node.dont-fallback=true node.linger=true "
             "state.restore-props=false }",
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **APARTE)
         try:
             for _ in range(40):
                 presentes = await nodos()
@@ -133,7 +133,7 @@ class MicrofonoVirtual:
             "--playback-props",
             f"{{ media.class=Audio/Source node.name={MICROFONO} "
             f'node.description="Traductor (micrófono)" {comunes} }}',
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **APARTE)
         try:
             for _ in range(40):
                 if {LLAMADA, MICROFONO} <= (await nodos()).keys():

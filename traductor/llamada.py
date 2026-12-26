@@ -158,8 +158,9 @@ async def _llamada(config: Config, voz_inglesa: str, microfono: str | None,
             bucle.add_signal_handler(senal, parada.set)
         if sys.stdin.isatty():
             bucle.add_reader(sys.stdin, tecla)
-        aviso(f"Listo (umbral {umbral}). En la llamada elige el micrófono «Traductor (micrófono)» "
-              "y deja el altavoz predeterminado.")
+        aviso(f"Listo (umbral {umbral}). En los ajustes de audio de la llamada (Meet, Zoom...) "
+              "elige:")
+        aviso("    Micrófono: «Traductor (micrófono)»     Altavoz: «Traductor»")
         aviso("Intro silencia o activa tu micrófono. Ctrl+C para salir.")
 
         tareas = [asyncio.create_task(m.ejecutar()) for m in motores]
