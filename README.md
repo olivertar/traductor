@@ -60,7 +60,9 @@ de la voz están en Ajustes.
 Pulsa **Llamada**: oyes al otro en español y él te oye en inglés, con voz sintética. Ponte auriculares, no hables
 durante los dos segundos en que mide el ruido y entra en la llamada como siempre. No hay que cambiar nada en
 Meet, Zoom o Teams: Traductor redirige solo el sonido y el micrófono de las aplicaciones, y lo deshace al salir.
-Probado con Meet en Chrome.
+Probado en una llamada de Meet con Chrome eligiendo los dispositivos a mano; la redirección automática solo se
+ha probado con aplicaciones simuladas. Si no funciona, elige en la llamada el micrófono «Traductor (micrófono)» y
+el altavoz «Traductor».
 
 - **Silenciar** deja de enviar tu voz. Debajo del subtítulo ves lo que oye el otro.
 - Hay unos segundos de retraso en cada sentido: habla con frases cortas.
