@@ -37,7 +37,7 @@ Necesitas un PC de 64 bits (amd64) con PipeWire 1.4 y WirePlumber 0.5 o posterio
 probado en **Ubuntu 26.04** y **Debian 13**. Ubuntu 24.04 trae versiones más antiguas y no sirve.
 
 1. Descarga el `.deb` de la [última versión](https://github.com/olivertar/traductor/releases/latest).
-2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.1_amd64.deb`
+2. Instálalo desde la carpeta de descargas: `sudo apt install ./traductor_0.1.2_amd64.deb`
 3. Abre **Traductor** desde el menú de aplicaciones.
 4. Pega tu clave de [Soniox](https://console.soniox.com/api-keys/) en Ajustes, pestaña Soniox.
 
@@ -60,6 +60,8 @@ de la voz están en Ajustes.
   programa se desconecta tras 30 s sin sonido, pero la música cuenta como sonido.
 - El audio se envía a Soniox mientras el punto de estado está verde. En una llamada,
   avisa a los demás.
+- La voz se genera en tu ordenador. ONNX Runtime, la biblioteca que la ejecuta, envía por defecto datos
+  técnicos a Microsoft: Traductor lo desactiva. La versión 0.1.1 y anteriores no lo hacían.
 - El código de Piper es GPL-3.0 y cada voz tiene su licencia: revísalas antes de
   distribuir el programa.
 
@@ -88,7 +90,7 @@ variable `MANTENEDOR`.
 
 ## Pruebas
 
-    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces  # sin gasto
+    .venv/bin/python -m unittest pruebas.test_motor pruebas.test_cuenta pruebas.test_terminos pruebas.test_voces pruebas.test_telemetria  # sin gasto
     .venv/bin/python -m pruebas.probar_voz audio.wav       # usa crédito
     .venv/bin/python -m pruebas.medir_retraso audio.wav    # usa crédito
 
