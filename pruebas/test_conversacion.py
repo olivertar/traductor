@@ -134,13 +134,13 @@ class PruebasVentana(ConCarpeta):
     def test_solo_guarda_con_el_boton_activado(self):
         v = self.ventana
         self.assertFalse(v.boton_guardar.isChecked())
-        v._anotar(bloque())
+        v._anotar("Audio", bloque())
         self.assertFalse(self.carpeta.exists())
         v.hilo = mock.Mock()  # Como si estuviera traduciendo.
         v.boton_guardar.click()
-        v._anotar(bloque())
+        v._anotar("Audio", bloque())
         v.boton_guardar.click()
-        v._anotar(bloque("Secret.", "Secreto."))
+        v._anotar("Audio", bloque("Secret.", "Secreto."))
         (ruta,) = self.carpeta.iterdir()
         self.assertIn("Hola.", ruta.read_text())
         self.assertNotIn("Secreto", ruta.read_text())

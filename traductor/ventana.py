@@ -18,10 +18,11 @@ from PySide6.QtWidgets import (
 
 from . import cuenta
 from .config import (
-    PRECIO_HORA, RAIZ, VOCES, Config, FaltaClave, consumo, coste, guardar_clave,
+    PRECIO_HORA, RAIZ, VOCES, VOCES_INGLESAS, Config, FaltaClave, consumo, coste, guardar_clave,
     leer_clave, leer_clave_organizacion, minutos_restantes,
 )
 from .conversacion import Conversacion, carpeta_conversaciones, preparar_carpeta
+from .llamada import OTRO, YO, Llamada
 from .motor import Motor
 from .soniox import Bloque, ErrorSoniox, Subtitulo
 from .textos import ACERCA, TERMINOS
@@ -32,13 +33,15 @@ COLORES = {
     "parado": "#9aa0a6", "esperando": "#8ab4f8", "traduciendo": "#81c995",
     "pausa": "#8ab4f8", "reconectando": "#fdd663", "error": "#f28b82",
 }
+# En una llamada hay un estado por sentido: se muestra el primero de esta lista.
+PRIORIDAD = ("reconectando", "traduciendo", "esperando", "pausa")
 
 
 class Puente(QObject):
     """Lleva los avisos del hilo del motor al de la ventana."""
 
-    subtitulo = Signal(object)
-    estado = Signal(str, str)
+    subtitulo = Signal(str, object)  # Quién habla y qué dice.
+    estado = Signal(str, str, str)
     fin = Signal(object)
     saldo = Signal(object)
     sin_guardar = Signal(str)
@@ -141,6 +144,12 @@ class Ajustes(QDialog):
         voz.setCurrentText(c.voz)
         voz.currentTextChanged.connect(lambda v: self._poner("voz", v, True))
         formulario.addRow("Voz", voz)
+        inglesa = QComboBox()
+        inglesa.addItems(list(VOCES_INGLESAS))
+        inglesa.setCurrentText(c.voz_inglesa)
+        inglesa.setToolTip("La que oyen los demás. Se aplica en la próxima llamada.")
+        inglesa.currentTextChanged.connect(lambda v: self._poner("voz_inglesa", v))
+        formulario.addRow("Tu voz en llamadas", inglesa)
         formulario.addRow("Velocidad de la voz", self._barra("velocidad_voz", 60, 150))
         acelerar = QCheckBox("Acelerar un poco cuando se retrasa")
         acelerar.setChecked(c.acelerar_voz)
@@ -432,7 +441,8 @@ class Ventana(QWidget):
     def __init__(self, config: Config, salida: str | None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.config, self.salida = config, salida
-        self.motor: Motor | None = None
+        self.motor: Motor | Llamada | None = None
+        self.estados: dict[str, tuple[str, str]] = {}  # Último estado de cada sentido.
         self.hilo: threading.Thread | None = None
         self.cerrando = self.reinicio = False
         self.ultimo = time.monotonic()
@@ -447,6 +457,16 @@ class Ventana(QWidget):
         self.boton = self._boton("", "Iniciar o parar", self.alternar)
         self.boton_voz = self._boton("Voz", "Leer la traducción en voz alta", self.alternar_voz)
         self.boton_voz.setCheckable(True)
+        self.boton_llamada = self._boton(
+            "Llamada", "Traducir una llamada en los dos sentidos (experimental).\n"
+            "Usa tu micrófono: los demás te oyen en inglés con una voz sintética.\n"
+            "Ponte auriculares, avisa a los demás y pide permiso.", self.alternar_llamada)
+        self.boton_llamada.setCheckable(True)
+        self.boton_micro = self._boton(
+            "Silenciar", "Dejar de enviar tu voz", self.alternar_micro)
+        self.boton_micro.setObjectName("micro")
+        self.boton_micro.setCheckable(True)
+        self.boton_micro.hide()
         self.boton_guardar = self._boton(
             "Guardar", "Guardar la conversación en un archivo de texto.\n"
             "En una llamada, avisa a los demás y pide permiso.", self.alternar_guardado)
@@ -458,7 +478,7 @@ class Ventana(QWidget):
         for elemento in (self.punto, self.detalle):
             barra.addWidget(elemento)
         barra.addStretch()
-        for elemento in (self.boton, self.boton_voz, self.boton_guardar,
+        for elemento in (self.boton, self.boton_voz, self.boton_llamada, self.boton_micro, self.boton_guardar,
                          self._boton("Ajustes", "Letra, voz, volumen y consumo", self.ajustes),
                          self._boton("✕", "Cerrar", self.close)):
             barra.addWidget(elemento)
@@ -473,6 +493,12 @@ class Ventana(QWidget):
         self.aviso_saldo.hide()
         caja.addWidget(self.aviso_saldo)
         caja.addWidget(self.texto, 1)
+        self.dicho = QLabel()  # Lo que la otra persona oye de ti.
+        self.dicho.setObjectName("dicho")
+        self.dicho.setTextFormat(Qt.PlainText)
+        self.dicho.setWordWrap(True)
+        self.dicho.hide()
+        caja.addWidget(self.dicho)
         self.setStyleSheet(
             "Ventana > QLabel { color: #bdc1c6; font-size: 11px; }"
             "Ventana > QLabel#avisoSaldo { color: #202124; background: #fdd663;"
@@ -481,6 +507,8 @@ class Ventana(QWidget):
             " border: none; border-radius: 5px; padding: 3px 9px; font-size: 12px; }"
             "Ventana QToolButton:hover { background: rgba(255,255,255,60); }"
             "Ventana QToolButton:checked { background: #1a73e8; }"
+            "Ventana > QLabel#dicho { color: #a8c7fa; font-size: 13px; }"
+            "Ventana QToolButton#micro:checked { background: #b06000; }"
             "Ventana QToolButton#guardar:checked { background: #c5221f; }")
 
         self.puente = Puente()
@@ -526,9 +554,19 @@ class Ventana(QWidget):
 
     def iniciar(self) -> None:
         self.texto.vaciar()
-        self.motor = motor = Motor(
-            self.config, self.puente.subtitulo.emit, self.puente.estado.emit, self.salida)
-        motor.al_hablar = self._anotar
+        self.estados.clear()
+        self.dicho.clear()
+        self.boton_micro.setChecked(False)
+        self._marcar_micro()
+        if self.boton_llamada.isChecked():
+            self.motor = motor = Llamada(
+                self.config, self.puente.subtitulo.emit, self.puente.estado.emit, self.salida)
+            motor.al_hablar = self._anotar
+        else:
+            self.motor = motor = Motor(
+                self.config, lambda sub: self.puente.subtitulo.emit(OTRO, sub),
+                lambda estado, detalle: self.puente.estado.emit(OTRO, estado, detalle), self.salida)
+            motor.al_hablar = lambda bloque: self._anotar("Audio", bloque)
         if self.boton_guardar.isChecked():
             self._empezar_a_guardar()
 
@@ -562,6 +600,8 @@ class Ventana(QWidget):
             self.hilo.join()
         self.hilo = self.motor = None
         self._dejar_de_guardar()
+        self.dicho.hide()
+        self.boton_micro.hide()
         self.boton.setEnabled(True)
         if self.cerrando:
             return QApplication.quit()
@@ -574,6 +614,21 @@ class Ventana(QWidget):
             self.avisar_saldo("Sin saldo en Soniox, o límite de gasto alcanzado.")
         else:
             self.texto.avisar(str(error or ""))
+
+    # --- Llamada ---------------------------------------------------------
+    # Tampoco se recuerda al cerrar: el micrófono solo se usa si se pide cada vez.
+    def alternar_llamada(self) -> None:
+        if self.boton_llamada.isChecked():
+            self.config.con_voz = True
+        self.reiniciar()
+
+    def alternar_micro(self) -> None:
+        if isinstance(self.motor, Llamada):
+            self.motor.silenciar(self.boton_micro.isChecked())
+        self._marcar_micro()
+
+    def _marcar_micro(self) -> None:
+        self.boton_micro.setText("Silenciado" if self.boton_micro.isChecked() else "Silenciar")
 
     # --- Conversación ----------------------------------------------------
     # El botón no se recuerda al cerrar: guardar es siempre una decisión consciente.
@@ -590,16 +645,17 @@ class Ventana(QWidget):
         self.boton_guardar.setText("Guardando" if guardar and self.activo else "Guardar")
 
     def _empezar_a_guardar(self) -> None:
-        self.conversacion = Conversacion(al_fallar=self.puente.sin_guardar.emit)
+        self.conversacion = Conversacion(
+            llamada=isinstance(self.motor, Llamada), al_fallar=self.puente.sin_guardar.emit)
 
     def _dejar_de_guardar(self) -> None:
         conversacion, self.conversacion = self.conversacion, None
         if conversacion:
             conversacion.cerrar()
 
-    def _anotar(self, bloque: Bloque) -> None:  # Llega desde el hilo del motor.
+    def _anotar(self, quien: str, bloque: Bloque) -> None:  # Llega desde el hilo del motor.
         if conversacion := self.conversacion:
-            conversacion.anotar("Audio", bloque)
+            conversacion.anotar(quien, bloque)
 
     def _sin_guardar(self, mensaje: str) -> None:
         self.conversacion = None
@@ -633,6 +689,8 @@ class Ventana(QWidget):
         if not self.motor or saldo.recarga_automatica:
             return
         minutos = minutos_restantes(saldo.disponible, self.motor.segundos_en_curso())
+        if isinstance(self.motor, Llamada):
+            minutos /= 2  # Dos conexiones: gasta hasta el doble.
         if saldo.agotado or minutos < 1:
             self.avisar_saldo("Tu saldo de Soniox está a punto de agotarse.")
         elif minutos <= MINUTOS_AVISO:
@@ -645,17 +703,30 @@ class Ventana(QWidget):
             f'{mensaje} <a href="{cuenta.URL_RECARGA}" style="color:#174ea6">Recargar</a>')
         self.aviso_saldo.setVisible(bool(mensaje))
 
-    def _subtitulo(self, sub: Subtitulo) -> None:
+    def _subtitulo(self, quien: str, sub: Subtitulo) -> None:
+        if quien == YO:
+            if sub.terminado:
+                self.dicho.setText(f"Tú: {sub.firme}")
+                self.dicho.show()
+            return
         self.ultimo = time.monotonic()
         self.texto.poner(sub)
 
-    def _estado(self, estado: str, detalle: str) -> None:
+    def _estado(self, quien: str, estado: str, detalle: str) -> None:
+        if estado == "preparando":
+            return self._mostrar_estado("esperando", detalle)
+        if estado == "listo":
+            self.boton_micro.show()
+            return
         if estado == "aviso":
             self.boton_voz.setChecked(self.config.con_voz)
             self.texto.avisar(detalle)
             self.ultimo = time.monotonic()
         else:
-            self._mostrar_estado(estado, detalle)
+            # El punto está verde si se envía audio en cualquiera de los dos sentidos.
+            self.estados[quien] = (estado, detalle)
+            actuales = sorted(self.estados.values(), key=lambda e: PRIORIDAD.index(e[0]))
+            self._mostrar_estado(*actuales[0])
 
     def _mostrar_estado(self, estado: str, detalle: str) -> None:
         self.punto.setStyleSheet(f"color: {COLORES[estado]};")

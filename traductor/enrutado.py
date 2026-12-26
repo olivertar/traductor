@@ -167,7 +167,7 @@ def por_desviar(objetos: list[dict]) -> dict[int, int]:
 class Desvio:
     """Lleva las aplicaciones a los dispositivos virtuales, elijan lo que elijan en sus ajustes.
 
-    Cada flujo se mueve una sola vez: si después se cambia a mano, se respeta.
+    Cada flujo se mueve una sola vez por dispositivo: si después se cambia a mano, se respeta.
     """
 
     def __init__(self) -> None:
@@ -175,7 +175,8 @@ class Desvio:
 
     async def revisar(self) -> None:
         for numero, serie in por_desviar(json.loads(await _ejecutar("pw-dump"))).items():
-            if numero not in self.movidos:
+            # Al reactivar la voz el dispositivo es otro, aunque se llame igual.
+            if self.movidos.get(numero) != serie:
                 await _ejecutar("pw-metadata", str(numero), "target.object", str(serie), "Spa:Id")
                 self.movidos[numero] = serie
 

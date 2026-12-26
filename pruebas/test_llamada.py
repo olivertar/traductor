@@ -1,16 +1,20 @@
-"""Modo llamada sin gasto: servidor de Soniox, micrófono y voz simulados."""
+"""Modo llamada sin gasto: servidor de Soniox, micrófono, voz y ventana simulados."""
 
 import array
 import asyncio
 import json
+import os
 import tempfile
 import unittest
 from unittest import mock
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
 from websockets.asyncio.server import serve
 
 from pruebas.test_motor import RUIDO, SILENCIO, tokens
-from traductor import config, enrutado, llamada, motor, soniox
+from traductor import config, enrutado, llamada, motor, soniox, ventana
 from traductor.captura import BYTES_BLOQUE
 
 
@@ -108,6 +112,82 @@ class PruebasDesvio(unittest.TestCase):
         self.assertEqual(enrutado.por_desviar(objetos), {20: 110, 21: 111})
         # Sin salida virtual (voz desactivada) el sonido no se toca.
         self.assertEqual(enrutado.por_desviar(objetos[:2] + objetos[3:]), {21: 111})
+
+
+
+class PruebasDesvioRepetido(unittest.IsolatedAsyncioTestCase):
+    async def test_solo_repite_si_cambia_el_dispositivo(self):
+        ordenes = []
+
+        async def ejecutar(*orden):
+            ordenes.append(orden)
+            return "[]"
+
+        with (mock.patch.object(enrutado, "_ejecutar", ejecutar),
+              mock.patch.object(enrutado, "por_desviar", side_effect=[{20: 1}, {20: 1}, {20: 2}])):
+            desvio = enrutado.Desvio()
+            for _ in range(3):
+                await desvio.revisar()
+            await desvio.deshacer()
+        self.assertEqual([o[1:4] for o in ordenes if o[0] == "pw-metadata"],
+                         [("20", "target.object", "1"), ("20", "target.object", "2"),
+                          ("-d", "20", "target.object")])
+
+
+class PruebasVentana(unittest.TestCase):
+    def setUp(self):
+        self.app = QApplication.instance() or QApplication([])
+        for nombre in ("Motor", "Llamada"):
+            # Clases vacías: isinstance debe seguir funcionando y no se captura nada.
+            falsa = type(nombre, (), {"__init__": lambda s, *a: setattr(s, "silencios", []),
+                                      "silenciar": lambda s, v: s.silencios.append(v),
+                                      "detener": lambda s: None})
+            parche = mock.patch.object(ventana, nombre, falsa)
+            parche.start()
+            self.addCleanup(parche.stop)
+        parche = mock.patch.object(ventana.threading, "Thread")
+        parche.start()
+        self.addCleanup(parche.stop)
+        self.v = ventana.Ventana(config.Config(), None)
+        self.addCleanup(self.v.guardado.stop)
+
+    def test_el_microfono_solo_se_usa_si_se_pide(self):
+        self.v.iniciar()
+        self.assertIsInstance(self.v.motor, ventana.Motor)
+        self.v.boton_llamada.click()  # Para lo actual y vuelve a empezar como llamada.
+        self.assertTrue(self.v.reinicio)
+        self.v._fin(None)
+        self.assertIsInstance(self.v.motor, ventana.Llamada)
+        self.assertTrue(self.v.config.con_voz)
+        self.v.boton_llamada.click()
+        self.v._fin(None)
+        self.assertIsInstance(self.v.motor, ventana.Motor)
+
+    def test_silenciar_no_se_arrastra_a_la_siguiente_llamada(self):
+        self.v.boton_llamada.click()
+        self.v._estado(llamada.YO, "listo", "")
+        self.assertFalse(self.v.boton_micro.isHidden())
+        self.v.boton_micro.click()
+        self.assertEqual(self.v.motor.silencios, [True])
+        self.v._fin(None)
+        self.assertTrue(self.v.boton_micro.isHidden())
+        self.v.iniciar()
+        self.assertFalse(self.v.boton_micro.isChecked())
+
+    def test_verde_si_se_envia_en_cualquier_sentido(self):
+        self.v.boton_llamada.click()
+        self.v._estado(llamada.YO, "traduciendo", "Traduciendo")
+        self.v._estado(llamada.OTRO, "pausa", "En pausa")
+        self.assertEqual(self.v.detalle.text(), "Traduciendo")
+        self.v._estado(llamada.YO, "pausa", "En pausa")
+        self.assertEqual(self.v.detalle.text(), "En pausa")
+
+    def test_lo_mio_no_tapa_el_subtitulo_del_otro(self):
+        self.v.boton_llamada.click()
+        self.v._subtitulo(llamada.OTRO, soniox.Subtitulo("Hola.", terminado=True))
+        self.v._subtitulo(llamada.YO, soniox.Subtitulo("Good morning.", terminado=True))
+        self.assertEqual(self.v.texto.anterior, "Hola.")
+        self.assertEqual(self.v.dicho.text(), "Tú: Good morning.")
 
 
 if __name__ == "__main__":

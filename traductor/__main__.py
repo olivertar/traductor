@@ -30,7 +30,7 @@ def main() -> None:
                         help="acepta los términos de uso y sale")
     parser.add_argument("--llamada", action="store_true",
                         help="traduce una llamada en los dos sentidos (experimental, usa el micrófono)")
-    parser.add_argument("--voz-inglesa", choices=VOCES_INGLESAS, default="hombre",
+    parser.add_argument("--voz-inglesa", choices=VOCES_INGLESAS,
                         help="voz que oye la otra persona en una llamada")
     parser.add_argument("--microfono", help="micrófono concreto para la llamada")
     opciones = parser.parse_args()
@@ -50,8 +50,8 @@ def main() -> None:
             config.pausa = opciones.pausa
         from .llamada import ejecutar
 
-        return ejecutar(config, opciones.voz_inglesa, opciones.microfono, opciones.salida,
-                        opciones.guardar)
+        config.voz_inglesa = opciones.voz_inglesa or config.voz_inglesa
+        return ejecutar(config, opciones.microfono, opciones.salida, opciones.guardar)
     if opciones.terminal:
         if not config.terminos_al_dia:
             sys.exit(EN_TERMINAL)

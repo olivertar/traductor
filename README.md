@@ -57,13 +57,15 @@ de la voz están en Ajustes.
 
 ## Modo llamada (experimental)
 
-    .venv/bin/python -m traductor --llamada   # --voz-inglesa mujer, --microfono NOMBRE
+Pulsa **Llamada**: oyes al otro en español y él te oye en inglés, con voz sintética. Ponte auriculares, no hables
+durante los dos segundos en que mide el ruido y entra en la llamada como siempre. No hay que cambiar nada en
+Meet, Zoom o Teams: Traductor redirige solo el sonido y el micrófono de las aplicaciones, y lo deshace al salir.
+Probado con Meet en Chrome.
 
-Oyes al otro en español y él te oye en inglés, con voz sintética. Usa auriculares, cierra la ventana de
-Traductor y entra en la llamada como siempre: Traductor redirige solo el sonido y el micrófono de las aplicaciones, y lo
-deshace al salir. Intro silencia
-tu micrófono y Ctrl+C termina. También envía tu voz a Soniox y puede costar hasta el doble: son dos
-conexiones. Avisa a los demás y pide permiso.
+- **Silenciar** deja de enviar tu voz. Debajo del subtítulo ves lo que oye el otro.
+- Hay unos segundos de retraso en cada sentido: habla con frases cortas.
+- Envía también tu voz a Soniox y puede costar hasta el doble. Avisa a los demás y pide permiso.
+- En la terminal: `--llamada`, con `--voz-inglesa mujer` y `--microfono NOMBRE` opcionales.
 
 ## Guardar la conversación
 

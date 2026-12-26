@@ -44,6 +44,7 @@ class Config:
     con_original: bool = False
     con_voz: bool = False
     voz: str = "España, hombre"
+    voz_inglesa: str = "hombre"  # La que oye la otra persona en una llamada.
     velocidad_voz: int = 100
     acelerar_voz: bool = True
     volumen_original: int = 40
@@ -66,6 +67,8 @@ class Config:
             return cls()
         if config.voz not in VOCES:
             config.voz = cls.voz
+        if config.voz_inglesa not in VOCES_INGLESAS:
+            config.voz_inglesa = cls.voz_inglesa
         return config
 
     @property
